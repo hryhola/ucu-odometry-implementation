@@ -1,7 +1,7 @@
 [project]
 name = "ucu-odometry-implementation"
 version = "0.1.0"
-description = "Visual odometry via the essential matrix (SVD)"
+description = "Stereo visual odometry via SVD and analysis of its reliability"
 readme = "README.md"
 authors = [
     { name = "bohdan", email = "howchromium@gmail.com" },

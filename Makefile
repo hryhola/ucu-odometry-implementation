@@ -4,7 +4,7 @@ EXTRACTOR  ?= orb
 MATCHER    ?= bf
 STEP       ?= 3
 MAX_PAIRS  ?= 200
-ESTIMATORS ?= plain
+ESTIMATORS ?= arun
 
 RUN_ID       ?= $(shell date -u +%Y%m%dT%H%M%SZ)
 RUN_ID       := $(RUN_ID)
