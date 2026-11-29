@@ -1,3 +1,3 @@
 """Feature extractor implementations."""
 
-# TODO: import orb, sift so their @register decorators run
+# TODO: import orb so its @register decorator runs

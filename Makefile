@@ -6,9 +6,6 @@ STEP       ?= 3
 MAX_PAIRS  ?= 200
 ESTIMATORS ?= arun
 
-RUN_ID       ?= $(shell date -u +%Y%m%dT%H%M%SZ)
-RUN_ID       := $(RUN_ID)
-
 MATCHES_RUN  ?= $(shell ls -1 data/matches 2>/dev/null | grep -E '^[0-9]{8}T[0-9]{6}Z$$' | sort | tail -1)
 
 .PHONY: init install dirs features estimate synthetic list clean
@@ -25,18 +22,14 @@ list:
 	uv run vo list
 
 features:
-	for seq in $(SEQS); do \
-		uv run vo features --sequence $$seq --extractor $(EXTRACTOR) --matcher $(MATCHER) --step $(STEP) --max-pairs $(MAX_PAIRS) --seed $(SEED) --run-id $(RUN_ID) || exit 1; \
-	done
+	uv run vo features --sequence $(SEQS) --extractor $(EXTRACTOR) --matcher $(MATCHER) --step $(STEP) --max-pairs $(MAX_PAIRS) --seed $(SEED)
 
 estimate:
 	@test -n "$(MATCHES_RUN)" || { echo "no matches in data/matches, run 'make features' first"; exit 1; }
-	for seq in $(SEQS); do \
-		uv run vo estimate --matches data/matches/$(MATCHES_RUN)/$$seq/$(EXTRACTOR)_$(MATCHER)_step$(STEP).npz --estimator $(ESTIMATORS) --plot --seed $(SEED) --run-id $(RUN_ID) || exit 1; \
-	done
+	uv run vo estimate --matches data/matches/$(MATCHES_RUN) --estimator $(ESTIMATORS) --plot --seed $(SEED)
 
 synthetic:
-	uv run vo synthetic --estimator $(ESTIMATORS) --noise 0 0.5 1 2 --n-points 200 --trials 100 --seed $(SEED) --plot --run-id $(RUN_ID)
+	uv run vo synthetic --estimator $(ESTIMATORS) --noise 0 0.5 1 2 --n-points 200 --trials 100 --seed $(SEED) --plot
 
 clean:
 	find . -name __pycache__ -not -path "./.venv/*" -exec rm -rf {} +
