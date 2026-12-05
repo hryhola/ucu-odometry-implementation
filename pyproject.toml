@@ -9,7 +9,16 @@ authors = [
     { name = "markiyan", email = "markiyan.jatsishin@gmail.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "kornia>=0.9.2",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "opencv-python>=5.1.0.95",
+    "pyyaml>=6.0.4",
+    "scipy>=1.18.1",
+    "torch>=2.15.0",
+    "tqdm>=4.70.1",
+]
 
 [project.scripts]
 vo = "vo:main"
@@ -20,3 +29,8 @@ module-name = "vo"
 [build-system]
 requires = ["uv_build>=0.12.2,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+]

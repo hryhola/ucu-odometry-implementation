@@ -17,3 +17,6 @@ venv.bak/
 # regenerable with `make features`
 data/matches/*
 !data/matches/.gitkeep
+
+# external repos, cloned locally (see README)
+third_party/
