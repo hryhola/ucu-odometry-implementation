@@ -1,8 +1,8 @@
 """Error measures and timing."""
 
 import numpy as np
+import time
 
-# TODO: rotation_error(R, R_gt) = arccos((trace(R^T R_gt) - 1) / 2), degrees, clip argument
 def rotation_error(R_estimated, R_true):
     R_estimated = np.asanyarray(R_estimated)
     R_true = np.asanyarray(R_true)
@@ -33,4 +33,14 @@ def relative_translation_error(t_estimated, t_true):
     return translation_error(t_estimated, t_true) / magnitude
 
 # TODO: summaries: median, 90th percentile, failure count
-# TODO: Timer context manager
+
+class Timer:
+    def __init__(self):
+        self.elapsed = None
+
+    def __enter__(self):
+        self.start = time.perf_counter()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.elapsed = time.perf_counter() - self.start

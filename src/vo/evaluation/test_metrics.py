@@ -3,6 +3,7 @@ from vo.evaluation.metrics import (
     translation_error,
     relative_translation_error,
     rotation_error,
+    Timer
 )
 
 
@@ -38,3 +39,23 @@ def test_rotation_error():
 
     assert np.isclose(rotation_error(identity, identity), 0.0)
     assert np.isclose(rotation_error(rotation_90, identity), 90.0)
+
+
+
+def test_timer():
+    with Timer() as timer:
+        sum(range(1000))
+
+    assert timer.elapsed is not None
+    assert timer.elapsed >= 0
+
+
+def test_timer_exception():
+    try:
+        with Timer() as timer:
+            raise ValueError("test")
+    except ValueError:
+        pass
+
+    assert timer.elapsed is not None
+    assert timer.elapsed >= 0
