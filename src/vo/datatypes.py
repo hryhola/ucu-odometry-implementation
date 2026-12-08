@@ -7,12 +7,13 @@ import numpy as np
 
 if TYPE_CHECKING:
     from vo.data.camera import FisheyeCamera
+    from vo.data.synthetic import PinholeCamera
 
 
 @dataclass(frozen=True, slots=True)
 class StereoCalibration:
-    left: "FisheyeCamera"
-    right: "FisheyeCamera"
+    left: "FisheyeCamera | PinholeCamera"
+    right: "FisheyeCamera | PinholeCamera"
     R_s: np.ndarray  # (3,3), X_r = R_s X_l + t_s
     t_s: np.ndarray  # (3,), meters
 
@@ -35,13 +36,14 @@ class StereoMatches:
 
 @dataclass(frozen=True, slots=True)
 class SyntheticScene:
-    P: np.ndarray # Observed points, potentially containing noise
+    P: np.ndarray  # Noisy for iso3d, ground truth for pixel scenes
     Q: np.ndarray
     R_true: np.ndarray # Known rotation
     t_true: np.ndarray # Known translation
     P_true: np.ndarray  # Original points, without noise
     Q_true: np.ndarray
     matches: StereoMatches | None = None
+    calibration: StereoCalibration | None = None
 
 # TODO: use @dataclass(frozen=True, slots=True); numpy arrays inside, shapes in comments
 # TODO: Correspondences3D: P, Q (N,3) meters in left frames i and j, cov_P, cov_Q (N,3,3), obs_j (N,2) calibrated left coords, focal
