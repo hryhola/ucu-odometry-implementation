@@ -71,7 +71,7 @@ def project_stereo_normalized(points_left, R_s, t_s):
     points_left = np.asarray(points_left, dtype=float)
 
     # Convert points from the left camera frame to the right
-    points_right = points_left @ R_s + t_s
+    points_right = points_left @ R_s.T + t_s
 
     # Project into both images
     left = project_normalized(points_left)

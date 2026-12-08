@@ -231,3 +231,21 @@ def test_generate_scene_pixel():
     np.testing.assert_array_equal(
         scene.P, scene.P_true
     )
+
+
+def test_stereo_with_rotation():
+    points = np.array([[2, 0, 4]])
+
+    R_s = np.array([
+        [0, -1, 0],
+        [1,  0, 0],
+        [0,  0, 1],
+    ])
+
+    left, right = project_stereo_normalized(
+        points, R_s, np.zeros(3)
+    )
+
+    np.testing.assert_allclose(left, [[0.5, 0]])
+    np.testing.assert_allclose(right, [[0, 0.5]])
+
