@@ -337,6 +337,12 @@ def test_calibrated_reconstruction(fisheye, fisheye_rig):
         np.testing.assert_allclose((h[:3] / h[3]).T, truth, atol=1e-8, rtol=0)
 
 
+def test_empty_fisheye_scene(fisheye_rig):
+    scene = generate_scene(0, 1, np.random.default_rng(7), calibration=fisheye_rig)
+    for left, right, _, _ in triangulation_inputs(scene):
+        assert left.shape == right.shape == (0, 2)
+
+
 def test_fisheye_noise_and_outliers(fisheye_rig):
     def sample(noise, ratio):
         return generate_scene(100, noise, np.random.default_rng(7),

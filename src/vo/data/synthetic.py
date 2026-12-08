@@ -119,6 +119,18 @@ def normalized_to_pixels(points, K):
     return points @ K[:2, :2].T + K[:2, 2]
 
 
+def _project_pixels(rays, camera):
+    """Project normalized rays through one lens. A bare K denotes an ideal pinhole."""
+    if len(rays) == 0:
+        return rays.copy()
+    if isinstance(camera, FisheyeCamera):
+        return cv2.fisheye.distortPoints(
+            rays.reshape(-1, 1, 2), camera.K, camera.D
+        ).reshape(-1, 2)
+    K = camera.K if isinstance(camera, PinholeCamera) else camera
+    return normalized_to_pixels(rays, K)
+
+
 def generate_four_views_pixels(scene, R_s, t_s, K_left, K_right, noise, rng):
     """Project to raw pixels and add independent noise in all four views.
 
@@ -128,15 +140,7 @@ def generate_four_views_pixels(scene, R_s, t_s, K_left, K_right, noise, rng):
     views = generate_four_views(scene, R_s, t_s)
     observations = []
     for rays, camera in zip(views, (K_left, K_right, K_left, K_right)):
-        if isinstance(camera, FisheyeCamera):
-            pixels = rays.copy()
-            if len(rays):
-                pixels = cv2.fisheye.distortPoints(
-                    rays.reshape(-1, 1, 2), camera.K, camera.D
-                ).reshape(-1, 2)
-        else:
-            K = camera.K if isinstance(camera, PinholeCamera) else camera
-            pixels = normalized_to_pixels(rays, K)
+        pixels = _project_pixels(rays, camera)
         observations.append(pixels + rng.normal(0, noise, pixels.shape))
     return tuple(observations)
 
@@ -204,11 +208,14 @@ def generate_scene(
     """Simulate a rigid motion between two left-camera frames (lengths in meters).
 
     Pixel mode stores raw observations in matches and ground truth in P and Q.
-    Use triangulation_inputs(scene) to reconstruct each frame downstream. Noise is a per-coordinate
-    Gaussian standard deviation in pixels (pixel) or meters (iso3d).
+    Use triangulation_inputs(scene) to prepare each frame for reconstruction.
+    Noise is a per-coordinate Gaussian standard deviation in pixels (pixel)
+    or meters (iso3d).
     Supply a dataset stereo calibration for fisheye pixels, or use the ideal
-    aligned pinhole rig (default baseline 0.2 m). Points outside image bounds
-    are retained. Nonpositive camera depths raise an error during projection.
+    aligned pinhole rig (default baseline 0.2 m). Line thickness can perturb
+    depth outside depth_range. Motion and stereo extrinsics can also move
+    points behind a camera. Any nonpositive depth in any of the four views
+    raises ValueError for the whole scene. Off-image projections are retained.
     """
     if not np.isfinite(noise) or noise < 0:
         raise ValueError("noise must be finite and nonnegative")
@@ -262,7 +269,10 @@ def pixels_to_normalized(points, K):
 
 
 def normalize_stereo_matches(matches, K_left, K_right):
-    """Convert four pinhole pixel observations to normalized coordinates."""
+    """Normalize ideal pinhole matches given two intrinsic matrices.
+
+    For generated scenes, use triangulation_inputs(scene) with the stored calibration.
+    """
     return (
         pixels_to_normalized(matches.left_i, K_left),
         pixels_to_normalized(matches.right_i, K_right),

@@ -36,7 +36,15 @@ class StereoMatches:
 
 @dataclass(frozen=True, slots=True)
 class SyntheticScene:
-    P: np.ndarray  # Noisy for iso3d, ground truth for pixel scenes
+    """Known motion and corresponding 3D points in the two left-camera frames.
+
+    P_true and Q_true are ground truth in meters. In iso3d mode, P and Q are
+    the 3D observations after adding noise. In pixel mode, P and Q equal
+    P_true and Q_true. The simulated measurements are the pixels in matches,
+    and recovering measured 3D positions requires triangulation.
+    """
+
+    P: np.ndarray
     Q: np.ndarray
     R_true: np.ndarray # Known rotation
     t_true: np.ndarray # Known translation
