@@ -53,7 +53,6 @@ class SyntheticScene:
     matches: StereoMatches | None = None
     calibration: StereoCalibration | None = None
 
-# TODO: use @dataclass(frozen=True, slots=True); numpy arrays inside, shapes in comments
 # TODO: Correspondences3D: P, Q (N,3) meters in left frames i and j, cov_P, cov_Q (N,3,3), obs_j (N,2) calibrated left coords, focal
 # TODO: EstimationResult: R, t (meters), inliers mask, diagnostics (singular values of H, d)
 # TODO: PairRecord: one evaluation row (i, j, e_R, e_t, n_matches, n_triangulated, n_inliers, median_depth, singular values of H, d, time)

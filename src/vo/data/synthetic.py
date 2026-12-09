@@ -9,7 +9,31 @@ from vo.data.camera import FisheyeCamera
 from vo.datatypes import StereoCalibration, StereoMatches, SyntheticScene
 
 
-@dataclass(frozen=True)
+def normalized_to_pixels(points, K):
+    """Convert normalized image coordinates to pixels"""
+
+    return points @ K[:2, :2].T + K[:2, 2]
+
+
+def pixels_to_normalized(points, K):
+    """Convert pinhole pixel coordinates to normalized coordinates."""
+    return (points - K[:2, 2]) @ np.linalg.inv(K[:2, :2]).T
+
+
+def normalize_stereo_matches(matches, K_left, K_right):
+    """Normalize ideal pinhole matches given two intrinsic matrices.
+
+    For generated scenes, use triangulation_inputs(scene) with the stored calibration.
+    """
+    return (
+        pixels_to_normalized(matches.left_i, K_left),
+        pixels_to_normalized(matches.right_i, K_right),
+        pixels_to_normalized(matches.left_j, K_left),
+        pixels_to_normalized(matches.right_j, K_right),
+    )
+
+
+@dataclass(frozen=True, eq=False)
 class PinholeCamera:
     """Ideal synthetic camera with no lens distortion."""
 
@@ -20,10 +44,19 @@ class PinholeCamera:
         return pixels_to_normalized(points, self.K)
 
 
+def _validate_noise(noise):
+    if not np.isfinite(noise) or noise < 0:
+        raise ValueError("noise must be finite and nonnegative")
+
+
 def generate_iso3d(
     n_points, noise, rng, geometry="volume", depth_range=(4, 8),
     thickness=0.01, rotation_deg=10.0, translation=(0.5, 0.0, 0.0),
 ):
+    _validate_noise(noise)
+    if isinstance(n_points, bool) or not isinstance(n_points, (int, np.integer)) or n_points < 0:
+        raise ValueError("n_points must be a nonnegative integer")
+
     # Generate 3D points in front of the camera
     z_min, z_max = depth_range
     if not 0 < z_min <= z_max or not np.isfinite(z_max):
@@ -113,12 +146,6 @@ def generate_four_views(scene, R_s, t_s):
     return left_i, right_i, left_j, right_j
 
 
-def normalized_to_pixels(points, K):
-    """Convert normalized image coordinates to pixels"""
-
-    return points @ K[:2, :2].T + K[:2, 2]
-
-
 def _project_pixels(rays, camera):
     """Project normalized rays through one lens. A bare K denotes an ideal pinhole."""
     if len(rays) == 0:
@@ -161,7 +188,7 @@ def generate_stereo_matches(scene, R_s, t_s, K_left, K_right, noise, rng):
 
 
 def add_outliers(matches, outlier_ratio, image_size, rng, *, right_image_size=None):
-    """Corrupt one randomly chosen image observation per outlier."""
+    """Corrupt one random view in each of floor(N * outlier_ratio) distinct matches."""
     if not 0 <= outlier_ratio <= 1:
         raise ValueError("outlier_ratio must be between 0 and 1")
 
@@ -217,8 +244,8 @@ def generate_scene(
     points behind a camera. Any nonpositive depth in any of the four views
     raises ValueError for the whole scene. Off-image projections are retained.
     """
-    if not np.isfinite(noise) or noise < 0:
-        raise ValueError("noise must be finite and nonnegative")
+    if noise_model == "pixel":
+        _validate_noise(noise)
     if not 0 <= outlier_ratio <= 1:
         raise ValueError("outlier_ratio must be between 0 and 1")
     if calibration is not None and (baseline is not None or noise_model == "iso3d"):
@@ -226,6 +253,8 @@ def generate_scene(
     if noise_model not in ("pixel", "iso3d"):
         raise ValueError(f"Unknown noise model: {noise_model}")
 
+    if noise_model == "iso3d" and baseline is not None:
+        raise ValueError("baseline requires pixel mode")
     if noise_model == "iso3d" and outlier_ratio:
         raise ValueError("Outliers require pixel noise model")
 
@@ -261,24 +290,6 @@ def generate_scene(
             matches, outlier_ratio, left.resolution, rng, right_image_size=right.resolution
         )
     return replace(scene, matches=matches, calibration=calibration)
-
-
-def pixels_to_normalized(points, K):
-    """Convert pinhole pixel coordinates to normalized coordinates."""
-    return (points - K[:2, 2]) @ np.linalg.inv(K[:2, :2]).T
-
-
-def normalize_stereo_matches(matches, K_left, K_right):
-    """Normalize ideal pinhole matches given two intrinsic matrices.
-
-    For generated scenes, use triangulation_inputs(scene) with the stored calibration.
-    """
-    return (
-        pixels_to_normalized(matches.left_i, K_left),
-        pixels_to_normalized(matches.right_i, K_right),
-        pixels_to_normalized(matches.left_j, K_left),
-        pixels_to_normalized(matches.right_j, K_right),
-    )
 
 
 def triangulation_inputs(scene):

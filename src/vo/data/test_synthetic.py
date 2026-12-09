@@ -13,6 +13,20 @@ from vo.datatypes import StereoCalibration
 from vo.motion import triangulation
 
 
+@pytest.mark.parametrize(("n_points", "noise", "error"), [
+    (-1, 0, "n_points"), (2.5, 0, "n_points"),
+    (4, -1, "noise"), (4, np.nan, "noise"),
+])
+def test_generate_iso3d_rejects_invalid_inputs(n_points, noise, error):
+    with pytest.raises(ValueError, match=error):
+        generate_iso3d(n_points, noise, np.random.default_rng(42))
+
+
+def test_iso3d_rejects_explicit_baseline():
+    with pytest.raises(ValueError, match="baseline"):
+        generate_scene(4, 0, np.random.default_rng(42), "iso3d", baseline=0.5)
+
+
 def test_generate_iso3d_without_noise():
     rng = np.random.default_rng(42)
 
@@ -203,7 +217,7 @@ def test_add_outliers():
     )
 
     noisy = add_outliers(
-        clean, outlier_ratio=0.2,
+        clean, outlier_ratio=0.29,
         image_size=(640, 480), rng=rng,
     )
 
