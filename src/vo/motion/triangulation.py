@@ -1,7 +1,21 @@
 """Linear (DLT) two-view triangulation."""
 
-# TODO: triangulate(x_l, x_r, R_s, t_s) -> points (N,3) in the left camera frame, meters, and singular values (N,4)
-#       calibrated coordinates; X_r = R_s X_l + t_s comes from calibration and is never estimated
-# TODO: per point build the 4x4 D (rows u*p3 - p1, v*p3 - p2 for both cameras), solution = last right singular vector
-# TODO: flag invalid points: homogeneous coordinate close to 0, negative depth in either camera, depth above max_depth
-# TODO: D X = 0 minimizes an algebraic error, not pixel error; keep row scaling explicit so it can be tested
+import numpy as np
+
+
+def triangulate(
+    x_l: np.ndarray, x_r: np.ndarray, R_s: np.ndarray, t_s: np.ndarray, max_depth: float = np.inf
+) -> tuple[np.ndarray, np.ndarray]:
+    """(N,2) calibrated pairs -> points (N,3) in the left camera (NaN if invalid), singular values of D (N,4)."""
+    P_l = np.eye(3, 4)
+    P_r = np.column_stack([R_s, np.ravel(t_s)])
+    # D (N,4,4): rows u * p3 - p1 and v * p3 - p2 for both cameras
+    D = np.concatenate([x[:, :, None] * P[2] - P[:2] for x, P in ((x_l, P_l), (x_r, P_r))], axis=1)
+    _, S, Vt = np.linalg.svd(D)
+    X_h = Vt[:, -1]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        X = X_h[:, :3] / X_h[:, 3:]
+        depth_l, depth_r = X[:, 2], X @ P_r[2, :3] + P_r[2, 3]
+    valid = (np.abs(X_h[:, 3]) > 1e-12) & (depth_l > 0) & (depth_r > 0) & (depth_l <= max_depth)
+    X[~valid] = np.nan
+    return X, S

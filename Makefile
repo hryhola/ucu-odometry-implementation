@@ -8,7 +8,7 @@ ESTIMATORS ?= arun
 
 MATCHES_RUN  ?= $(shell ls -1 data/matches 2>/dev/null | grep -E '^[0-9]{8}T[0-9]{6}Z$$' | sort | tail -1)
 
-.PHONY: init install dirs features estimate synthetic list clean
+.PHONY: init install dirs features estimate synthetic list test lint clean
 
 init: install dirs
 
@@ -30,6 +30,12 @@ estimate:
 
 synthetic:
 	uv run vo synthetic --estimator $(ESTIMATORS) --noise 0 0.5 1 2 --n-points 200 --trials 100 --seed $(SEED) --plot
+
+test:
+	uv run pytest
+
+lint:
+	uv run pylint src tests
 
 clean:
 	find . -name __pycache__ -not -path "./.venv/*" -exec rm -rf {} +
