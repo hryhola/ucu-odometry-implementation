@@ -22,6 +22,12 @@ uv sync          # create .venv and install dependencies
 
 XFeat and LighterGlue are pulled with `torch.hub` on first use (needs internet), then cached.
 
+## Tests
+
+```
+uv run pytest          # or: make test
+```
+
 ## Usage
 
 Open `notebooks/dataset.ipynb` with the `.venv` kernel: raw and undistorted stereo pairs, XFeat keypoints
@@ -69,6 +75,7 @@ src/vo/
   evaluation/   (TODO) metrics, trajectory, plots
 data/           dataset, matches and results
 notebooks/      experiments
+tests/          pytest tests
 ```
 
 ## Adding a new method
@@ -82,4 +89,5 @@ that folder's `__init__.py`. It can then be created with `extractors.create("nam
 
 Link to Google Drive with data: https://drive.google.com/drive/folders/1387Y6vx0V5gaX76389Se8x_WXD4yq8U5?usp=drive_link
 
-Known issue: `indoor_45_2` and `indoor_forward_10` do not load yet (left and right timestamps differ).
+Left and right frames are paired by timestamp: `indoor_45_2` has one wrong left timestamp and the files of
+`indoor_forward_10` are shifted by one row.

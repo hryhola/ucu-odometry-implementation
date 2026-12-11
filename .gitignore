@@ -20,3 +20,5 @@ data/matches/*
 
 # external repos, cloned locally (see README)
 third_party/
+
+.pytest_cache/

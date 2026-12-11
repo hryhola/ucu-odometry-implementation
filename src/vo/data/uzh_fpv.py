@@ -22,8 +22,17 @@ class UZHSequence:
         self.ids, self.times, self.left_files = _read_images(self.dir / "left_images.txt")
         right_ids, right_times, self.right_files = _read_images(self.dir / "right_images.txt")
 
-        if not (np.array_equal(self.ids, right_ids) and np.array_equal(self.times, right_times)):
-            raise ValueError(f"{name}: left and right frames differ")
+        # pair by time, not by row: some sequences have a shifted file or a wrong timestamp
+        dt = np.abs(self.times[:, None] - right_times[None, :])
+        right = dt.argmin(axis=1)
+        left = np.flatnonzero(dt[np.arange(len(right)), right] < 0.02)  # frames come every ~33 ms
+        right = right[left]
+        if len(left) == 0:
+            raise ValueError(f"{name}: no left and right frames with matching timestamps")
+        # the right timestamp is the correct one in indoor_45_2, frame 1960
+        self.ids, self.times = self.ids[left], right_times[right]
+        self.left_files = [self.left_files[k] for k in left]
+        self.right_files = [self.right_files[k] for k in right]
         
         gt = np.loadtxt(self.dir / "groundtruth.txt")
 
