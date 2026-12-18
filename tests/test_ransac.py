@@ -1,9 +1,10 @@
 import numpy as np
+import pytest
 from scipy.spatial.transform import Rotation
 
 from vo.datatypes import Correspondences3D
 from vo.motion.stereo.estimators.base import stereo_estimators
-import vo.motion.stereo.estimators  # noqa: F401
+from vo.motion.stereo.estimators.ransac import mahalanobis_sq
 
 R_TRUE = Rotation.from_rotvec([0.05, -0.1, 0.2]).as_matrix()
 T_TRUE = np.array([0.3, -0.1, 0.5])
@@ -42,3 +43,38 @@ def test_ransac_needs_covariances():
     except ValueError:
         return
     raise AssertionError("expected ValueError")
+
+
+def test_losing_refit_preserves_pose_and_its_support():
+    """A very uncertain fourth match passes the gate but pulls the equal-weight fit away."""
+    P = np.array([[0., 0., 2.], [1., 0., 2.], [0., 1., 2.], [1., 1., 2.]])
+    Q = P.copy()
+    Q[-1, 2] += 30.
+    cov = np.array([np.eye(3) * v for v in [1e-4, 1e-4, 1e-4, 100.]])
+    data = Correspondences3D(P, Q, cov, cov)
+
+    # Seed 5 draws the three precise points first.
+    result = stereo_estimators.create("ransac", rng=np.random.default_rng(5), threshold=20).estimate(data)
+    mask = mahalanobis_sq(result.R, result.t, data) < 20
+    np.testing.assert_array_equal(result.inliers, mask)
+    assert mask.all()
+    np.testing.assert_allclose(result.R, np.eye(3), atol=1e-12)
+    np.testing.assert_allclose(result.t, 0., atol=1e-12)
+    assert result.diagnostics["refits"] == 0
+
+
+@pytest.mark.parametrize("threshold", [2., 20., 150.])
+@pytest.mark.parametrize("seed", [0, 1, 42])
+def test_refit_improves_consensus_on_noisy_data(threshold, seed):
+    data = make_data(n=100, outliers=20)
+
+    def score(name):
+        result = stereo_estimators.create(name, rng=np.random.default_rng(seed), threshold=threshold).estimate(data)
+        distance = mahalanobis_sq(result.R, result.t, data)
+        mask = distance < threshold
+        np.testing.assert_array_equal(result.inliers, mask)
+        return mask.sum(), -distance[mask].sum()
+
+    raw = score("ransac_raw")
+    assert score("ransac") > raw
+    assert score("ransac_weighted") > raw
