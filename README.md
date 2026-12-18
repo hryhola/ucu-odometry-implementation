@@ -7,9 +7,8 @@ translation t that align the two 3D point sets.
 **Central question:** what do the singular values tell us about the reliability of stereo motion estimates?
 We compare Arun, weighted Arun, and both inside RANSAC.
 
-The `vo estimate` command runs the stereo pipeline on UZH-FPV. Synthetic scenes are available in
-[`vo.data.synthetic`](src/vo/data/synthetic.py) and the tests. The `vo synthetic` command used by
-`make synthetic` is still pending.
+The `vo estimate` command runs the stereo pipeline on UZH-FPV. `vo synthetic` runs the alignment on
+synthetic scenes ([`vo.data.synthetic`](src/vo/data/synthetic.py)) and needs no dataset.
 
 ## Setup
 
@@ -25,9 +24,9 @@ XFeat and LighterGlue are pulled with `torch.hub` on first use (needs internet),
 
 ## Interim report 2
 
-Run `uv run python scripts/interim_2.py` from this directory after setup to reproduce Figure 1.
-It writes `data/results/interim-2/alignment.pdf` and prints the accuracy checks.
-The 20 synthetic scenes (seeds 42–61) use 128 known matches each. No dataset or GPU is needed.
+Run `make synthetic` after setup to reproduce Figure 1.
+It writes `data/results/synthetic/alignment.png` and prints the accuracy checks.
+The 20 synthetic scenes (seeds 42–61 by default; `--noise`, `--trials`, `--seed` change this) use 128 known matches each. No dataset or GPU is needed.
 
 For the flight comparisons in Section 4, install the [two indoor flights and their calibration](data/README.md).
 Run this command with Apple MPS or add `DEVICE=auto` for other hardware.

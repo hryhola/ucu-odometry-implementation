@@ -40,7 +40,7 @@ art:
 	uv run vo art $(if $(RUN),--run data/results/$(RUN)) $(if $(GT),--gt)
 
 synthetic:
-	uv run vo synthetic --estimator $(ESTIMATORS) --noise 0 0.5 1 2 --n-points 200 --trials 100 --seed $(SEED) --plot
+	uv run vo synthetic --seed $(SEED)
 
 test:
 	uv run pytest

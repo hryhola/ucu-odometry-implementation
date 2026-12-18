@@ -1,4 +1,4 @@
-"""Reproduce the synthetic alignment comparison in interim report 2."""
+"""Synthetic alignment check: our Arun fit against SciPy on scenes with known motion (interim report 2, Figure 1)."""
 
 from pathlib import Path
 
@@ -32,9 +32,8 @@ def trial(noise, seed):
             errors(R, t, ref_R, ref_t), s[0] / s[-1])
 
 
-def main():
-    noise = [0, 0.25, 0.5, 0.75, 1]
-    trials = [trial(sigma, seed) for sigma in noise for seed in range(42, 62)]
+def run(noise, trials, seed, out):
+    trials = [trial(sigma, s) for sigma in noise for s in range(seed, seed + trials)]
     ours, scipy, differences, conditions = map(np.asarray, zip(*trials))
     ours = ours.reshape(len(noise), -1, 2)
     scipy = scipy.reshape(ours.shape)
@@ -58,11 +57,8 @@ def main():
         ax.grid(axis="y", alpha=0.3)
         ax.spines[["top", "right"]].set_visible(False)
     axes[0].legend(loc="upper left", frameon=False, fontsize=9)
-    output = Path("data/results/interim-2/alignment.pdf")
+    output = Path(out) / "alignment.png"
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, metadata={"CreationDate": None})
+    fig.savefig(output, dpi=200)
     print(output)
 
-
-if __name__ == "__main__":
-    main()

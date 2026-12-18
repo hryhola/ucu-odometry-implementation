@@ -4,7 +4,8 @@ from scipy.spatial.transform import Rotation
 
 from vo.datatypes import Correspondences3D
 from vo.motion.stereo.estimators.base import stereo_estimators
-from vo.motion.stereo.estimators.ransac import mahalanobis_sq
+from vo.motion.stereo.estimators.base import StereoEstimator
+from vo.motion.stereo.estimators.ransac import RANSAC, mahalanobis_sq
 
 R_TRUE = Rotation.from_rotvec([0.05, -0.1, 0.2]).as_matrix()
 T_TRUE = np.array([0.3, -0.1, 0.5])
@@ -78,3 +79,28 @@ def test_refit_improves_consensus_on_noisy_data(threshold, seed):
     raw = score("ransac_raw")
     assert score("ransac") > raw
     assert score("ransac_weighted") > raw
+
+
+@pytest.mark.parametrize("name", ["ransac", "ransac_weighted"])
+def test_accepted_refit_is_counted(name):
+    data = make_data(n=100, outliers=20)
+    result = stereo_estimators.create(name, rng=np.random.default_rng(0), threshold=20).estimate(data)
+    raw = stereo_estimators.create("ransac_raw", rng=np.random.default_rng(0), threshold=20).estimate(data)
+    assert result.diagnostics["refits"] >= 1
+    assert raw.inliers.sum() <= result.inliers.sum()
+    assert "refits" in raw.diagnostics and raw.diagnostics["refits"] == 0
+
+
+@pytest.mark.parametrize("error", [ValueError, np.linalg.LinAlgError])
+def test_failing_refit_keeps_the_ransac_hypothesis(error):
+    class Failing(StereoEstimator):
+        def estimate(self, data):
+            raise error("singular")
+
+    data = make_data(n=100, outliers=20)
+    raw = stereo_estimators.create("ransac_raw", rng=np.random.default_rng(0), threshold=20).estimate(data)
+    result = RANSAC(Failing(), np.random.default_rng(0), threshold=20).estimate(data)
+    np.testing.assert_array_equal(result.inliers, raw.inliers)
+    np.testing.assert_allclose(result.R, raw.R)
+    np.testing.assert_allclose(result.t, raw.t)
+    assert result.diagnostics["refits"] == 0
