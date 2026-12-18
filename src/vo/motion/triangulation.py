@@ -19,3 +19,13 @@ def triangulate(
     valid = (np.abs(X_h[:, 3]) > 1e-12) & (depth_l > 0) & (depth_r > 0) & (depth_l <= max_depth)
     X[~valid] = np.nan
     return X, S
+
+
+def reprojection_error(
+    X: np.ndarray, x_l: np.ndarray, x_r: np.ndarray, R_s: np.ndarray, t_s: np.ndarray, focal: float = 1.0
+) -> np.ndarray:
+    """RMS distance (N,) of the projections of X in both cameras from the observed calibrated pairs, times focal (pixels)."""
+    X_r = X @ R_s.T + np.ravel(t_s)
+    err_l = np.linalg.norm(X[:, :2] / X[:, 2:] - x_l, axis=1)
+    err_r = np.linalg.norm(X_r[:, :2] / X_r[:, 2:] - x_r, axis=1)
+    return focal * np.sqrt((err_l**2 + err_r**2) / 2)

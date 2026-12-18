@@ -9,7 +9,7 @@ from vo.features.base import FeatureMatcher, matchers
 @matchers.register("xfeat")
 class XFeatMatcher(FeatureMatcher):
 
-    def __init__(self, min_cossim=-1):
+    def __init__(self, min_cossim=-1, device=None):
         self.min_cossim = min_cossim
 
     def match(self, f1: Features, f2: Features) -> np.ndarray:

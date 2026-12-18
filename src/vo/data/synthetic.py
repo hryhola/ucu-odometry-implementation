@@ -21,10 +21,7 @@ def pixels_to_normalized(points, K):
 
 
 def normalize_stereo_matches(matches, K_left, K_right):
-    """Normalize ideal pinhole matches given two intrinsic matrices.
-
-    For generated scenes, use triangulation_inputs(scene) with the stored calibration.
-    """
+    """Normalize ideal pinhole matches given two intrinsic matrices."""
     return (
         pixels_to_normalized(matches.left_i, K_left),
         pixels_to_normalized(matches.right_i, K_right),
@@ -159,11 +156,7 @@ def _project_pixels(rays, camera):
 
 
 def generate_four_views_pixels(scene, R_s, t_s, K_left, K_right, noise, rng):
-    """Project to raw pixels and add independent noise in all four views.
-
-    Each camera argument can be a pinhole intrinsic matrix or a camera from
-    StereoCalibration. An equidistant lens still distorts rays when D is zero.
-    """
+    """Project to raw pixels and add independent noise in all four views."""
     views = generate_four_views(scene, R_s, t_s)
     observations = []
     for rays, camera in zip(views, (K_left, K_right, K_left, K_right)):
@@ -232,18 +225,7 @@ def generate_scene(
     thickness=0.01,
     calibration=None,
 ):
-    """Simulate a rigid motion between two left-camera frames (lengths in meters).
-
-    Pixel mode stores raw observations in matches and ground truth in P and Q.
-    Use triangulation_inputs(scene) to prepare each frame for reconstruction.
-    Noise is a per-coordinate Gaussian standard deviation in pixels (pixel)
-    or meters (iso3d).
-    Supply a dataset stereo calibration for fisheye pixels, or use the ideal
-    aligned pinhole rig (default baseline 0.2 m). Line thickness can perturb
-    depth outside depth_range. Motion and stereo extrinsics can also move
-    points behind a camera. Any nonpositive depth in any of the four views
-    raises ValueError for the whole scene. Off-image projections are retained.
-    """
+    """Simulate a rigid motion between two left-camera frames (meters), as raw pixels in matches or as 3D points with noise."""
     if noise_model == "pixel":
         _validate_noise(noise)
     if not 0 <= outlier_ratio <= 1:

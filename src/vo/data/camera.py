@@ -68,3 +68,12 @@ def stereo_from_sequence(data_root, sequence_name):
         R_s=T[:3, :3],
         t_s=T[:3, 3],
     )
+
+
+def left_camera_from_imu(data_root, sequence_name):
+    """T_cam_imu (4,4) of the left camera: maps points from the IMU frame to the left camera frame."""
+    folder = calibration_file(data_root, sequence_name).parent
+    found = list(folder.glob(f"camchain-imucam-..{folder.name}_imu.yaml"))
+    if len(found) != 1:
+        raise FileNotFoundError(f"{sequence_name}: expected one camera-IMU calibration in {folder}, found {len(found)}")
+    return np.array(yaml.safe_load(found[0].read_text())["cam0"]["T_cam_imu"], dtype=float)

@@ -22,6 +22,21 @@ uv sync          # create .venv and install dependencies
 
 XFeat and LighterGlue are pulled with `torch.hub` on first use (needs internet), then cached.
 
+## Estimate motion on sequences
+
+```
+make estimate                                   # all defaults, see the variables at the top of the Makefile
+make estimate SEQS="indoor_forward_3" STEP=5 MAX_DEPTH=20 ESTIMATORS="arun ransac"
+uv run vo estimate -h                           # the same options as flags
+```
+
+Each run writes `data/results/<run-id>/`: `metrics/records.csv` (one row per pair and estimator, with the run
+parameters), `metrics/frames.csv` (per-frame counts, depth, reprojection error), `metrics/failures.csv`,
+`figs/<sequence>/` (triangulated points of the first and last `PLOTS` pairs, `trajectories.png`: ground truth against the chained estimate of every estimator, `errors_over_time.png`: e_R, e_t and the angle between the estimated and true t against time), `config.json` (arguments, git commit,
+versions, per-estimator summary), `code.diff` (uncommitted changes) and `run.log`.
+
+`make plot` (or `uv run vo plot --run data/results/<run-id>`) draws the trajectory and time figures again from `records.csv` of a finished run. `make art` (`GT=1` to add the ground truth, `RUN=<run-id>` for another run) draws only the estimated paths, without grid, numbers and legend, into `figs/<sequence>/art.png`.
+
 ## Tests
 
 ```

@@ -3,6 +3,7 @@
 import numpy as np
 import torch
 
+from vo.config import get_device
 from vo.datatypes import Features
 from vo.features.base import FeatureMatcher, matchers
 
@@ -10,10 +11,13 @@ from vo.features.base import FeatureMatcher, matchers
 @matchers.register("lighterglue")
 class LighterGlueMatcher(FeatureMatcher):
 
-    def __init__(self, min_conf=0.1):
+    def __init__(self, min_conf=0.1, device="auto"):
         self.min_conf = min_conf
-        # LighterGlue is exposed through the XFeat model; its weights are loaded on the first match
         self.model = torch.hub.load("verlab/accelerated_features", "XFeat", pretrained=True, trust_repo=True)
+        self.model.dev = get_device(device)
+        from modules.lighterglue import LighterGlue  # importable once the hub repository is loaded
+
+        self.model.lighterglue = LighterGlue().to(self.model.dev)
 
     def match(self, f1: Features, f2: Features) -> np.ndarray:
         if len(f1.keypoints) == 0 or len(f2.keypoints) == 0:

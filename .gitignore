@@ -18,6 +18,9 @@ venv.bak/
 data/matches/*
 !data/matches/.gitkeep
 
+# regenerable with `make estimate`
+data/results/
+
 # external repos, cloned locally (see README)
 third_party/
 

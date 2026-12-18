@@ -1,6 +1,6 @@
 """Shared data structures passed between modules (no logic, only containers)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -35,14 +35,24 @@ class StereoMatches:
     right_j: np.ndarray  # (N,2) pixels of frame j
 
 @dataclass(frozen=True, slots=True)
-class SyntheticScene:
-    """Known motion and corresponding 3D points in the two left-camera frames.
+class StereoFrame:
+    """One triangulated stereo frame: a 3D point (NaN where there is no depth) for every left keypoint, in the left camera frame."""
 
-    P_true and Q_true are ground truth in meters. In iso3d mode, P and Q are
-    the 3D observations after adding noise. In pixel mode, P and Q equal
-    P_true and Q_true. The simulated measurements are the pixels in matches,
-    and recovering measured 3D positions requires triangulation.
-    """
+    sequence: str
+    index: int
+    features: Features  # left image, raw pixels
+    X: np.ndarray  # (M,3) meters
+    cov: np.ndarray  # (M,3,3)
+    image_u: np.ndarray  # undistorted left image
+    pixels_u: np.ndarray  # (M,2) keypoints in the undistorted image
+    intensity: np.ndarray  # (M,) gray level of every keypoint
+    gt: tuple[np.ndarray, np.ndarray] | None  # IMU pose (R, t) in the world
+    stats: dict[str, float]  # counts along the way, reprojection error, time
+
+
+@dataclass(frozen=True, slots=True)
+class SyntheticScene:
+    """Known motion and corresponding 3D points in the two left-camera frames (P_true, Q_true: ground truth in meters)."""
 
     P: np.ndarray
     Q: np.ndarray
@@ -53,6 +63,52 @@ class SyntheticScene:
     matches: StereoMatches | None = None
     calibration: StereoCalibration | None = None
 
-# TODO: Correspondences3D: P, Q (N,3) meters in left frames i and j, cov_P, cov_Q (N,3,3), obs_j (N,2) calibrated left coords, focal
-# TODO: EstimationResult: R, t (meters), inliers mask, diagnostics (singular values of H, d)
-# TODO: PairRecord: one evaluation row (i, j, e_R, e_t, n_matches, n_triangulated, n_inliers, median_depth, singular values of H, d, time)
+@dataclass(frozen=True, slots=True)
+class Correspondences3D:
+    """3D-3D correspondences between left-camera frames i and j (meters)."""
+
+    P: np.ndarray  # (N,3) points in left frame i
+    Q: np.ndarray  # (N,3) points in left frame j
+    cov_P: np.ndarray | None = None  # (N,3,3) covariances of P
+    cov_Q: np.ndarray | None = None  # (N,3,3) covariances of Q
+
+
+@dataclass(frozen=True, slots=True)
+class EstimationResult:
+    """Rigid motion Q ~ R P + t, with optional inlier mask and diagnostics."""
+
+    R: np.ndarray  # (3,3)
+    t: np.ndarray  # (3,), meters
+    inliers: np.ndarray | None = None  # (N,) bool mask
+    diagnostics: dict[str, np.ndarray] = field(default_factory=dict)
+    # e.g. {"H_singular_values": (3,), "d": (3,)} for the Kabsch/SVD estimator
+
+
+@dataclass(frozen=True, slots=True)
+class PairRecord:
+    """One evaluation row: the estimate of one estimator for frames i -> j and everything needed to analyse it (NaN without ground truth)."""
+
+    sequence: str
+    i: int
+    j: int
+    estimator: str
+    R: np.ndarray  # (3,3)
+    t: np.ndarray  # (3,), meters
+    e_R: float  # degrees
+    e_t: float  # meters
+    e_t_rel: float  # |t - t_gt| / |t_gt|
+    e_t_angle: float  # degrees between t and t_gt, NaN if the true translation is tiny
+    angle: float  # degrees, rotation angle of R
+    angle_gt: float
+    t_norm: float  # meters
+    t_norm_gt: float
+    n_matches: int  # left i - left j matches
+    n_triangulated: int  # matches with depth in both frames
+    n_inliers: int  # equals n_triangulated without outlier rejection
+    median_depth: float  # meters, of the points in frame i
+    singular_values: np.ndarray  # (3,) of H
+    d: float  # det(V U^T)
+    margin: float  # s2 + d * s3, small means R is not unique
+    residual_median: float  # meters, over all triangulated points
+    residual_max: float
+    time: float  # seconds
