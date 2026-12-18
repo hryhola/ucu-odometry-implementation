@@ -7,9 +7,8 @@ translation t that align the two 3D point sets.
 **Central question:** what do the singular values tell us about the reliability of stereo motion estimates?
 We compare Arun, weighted Arun, and both inside RANSAC.
 
-The `vo estimate` command runs the stereo pipeline on UZH-FPV. Synthetic scenes are available in
-[`vo.data.synthetic`](src/vo/data/synthetic.py) and the tests. The `vo synthetic` command used by
-`make synthetic` is still pending.
+The `vo estimate` command runs the stereo pipeline on UZH-FPV. `vo synthetic` runs the alignment on
+synthetic scenes ([`vo.data.synthetic`](src/vo/data/synthetic.py)) and needs no dataset.
 
 ## Setup
 
@@ -23,6 +22,26 @@ uv sync          # create .venv and install dependencies
 
 XFeat and LighterGlue are pulled with `torch.hub` on first use (needs internet), then cached.
 
+## Interim report 2
+
+Run `make synthetic` after setup to reproduce Figure 1.
+It writes `data/results/synthetic/alignment.png` and prints the accuracy checks.
+The 20 synthetic scenes (seeds 42–61 by default; `--noise`, `--trials`, `--seed` change this) use 128 known matches each. No dataset or GPU is needed.
+
+For the flight comparisons in Section 4, install the [two indoor flights and their calibration](data/README.md).
+Run this command with Apple MPS or add `DEVICE=auto` for other hardware.
+
+```sh
+make estimate SEQS="indoor_forward_3 indoor_forward_7" ESTIMATORS="arun weighted ransac_raw ransac" STEP=4 TOP_K=4096 MAX_DEPTH=100 RANSAC_THRESHOLD=20 SEED=42 PLOTS=0
+```
+
+In the new run's `metrics/summary.csv`, compare each flight separately.
+
+- For weighting, compare `e_t_median` (metres) and `e_R_median` (degrees) for `arun` and `weighted`.
+- For the prediction, compare `e_R_p90` (degrees) for `arun` and `ransac`.
+- To count unchanged poses, match `ransac_raw` and `ransac` by sequence and frame indices in
+  `metrics/records.csv`. Compare all nine rotation entries and all three translation entries.
+
 ## Estimate motion on sequences
 
 ```
@@ -33,8 +52,9 @@ uv run vo estimate -h                           # the same options as flags
 ```
 
 `make estimate` defaults to Apple MPS. Use `DEVICE=auto` for automatic device selection.
-To compare with [the four-sequence results](ransac_failure.md) (§4.2),
-run `make estimate STEP=4 TOP_K=4096 MAX_DEPTH=100 RANSAC_THRESHOLD=20 SEED=42`.
+To compare no refit, Arun refit and weighted refit on the same pairs, run
+`make estimate ESTIMATORS="arun weighted ransac_raw ransac ransac_weighted" STEP=4 TOP_K=4096 MAX_DEPTH=100 RANSAC_THRESHOLD=20 SEED=42`.
+The [earlier results](ransac_failure.md) predate the check that a refit improves the consensus score.
 The Makefile defaults to a 50 m depth limit and a threshold of 150. See §8 for the rerun settings and limitations.
 
 Each run writes `data/results/<run-id>/`: `metrics/records.csv` (one row per pair and estimator, with the run

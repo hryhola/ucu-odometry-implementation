@@ -1,7 +1,4 @@
-"""argparse entry point: `vo estimate | plot | art | list`."""
-
-# TODO: synthetic: --estimator (many) --noise (many) --n-points --noise-model --depth-range --baseline --geometry --outlier-ratio --trials --seed --plot (flag); same results folder layout as estimate
-# TODO:   -> generate scenes (data.synthetic), run estimators, aggregate errors, optional plots: error vs noise / depth / baseline / outliers, predicted vs measured rotation covariance
+"""argparse entry point: `vo estimate | synthetic | plot | art | list`."""
 
 import argparse
 import json
@@ -55,6 +52,12 @@ def build_parser() -> argparse.ArgumentParser:
     art.add_argument("--out", default="data/results")
     art.add_argument("--data-root", default=None, help="default: the one stored in the run's config.json")
     art.add_argument("--gt", action="store_true", help="also draw the ground truth")
+
+    syn = commands.add_parser("synthetic", help="alignment error against image noise on synthetic scenes, no dataset needed")
+    syn.add_argument("--noise", type=float, nargs="+", default=[0, 0.25, 0.5, 0.75, 1], help="pixel noise levels")
+    syn.add_argument("--trials", type=int, default=20, help="scenes per noise level (seeds seed .. seed + trials - 1)")
+    syn.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    syn.add_argument("--out", default="data/results/synthetic")
 
     est = commands.add_parser("estimate", help="stereo motion between frames i and i + step of the given sequences")
     est.add_argument("--sequence", nargs="+", required=True)
@@ -217,5 +220,8 @@ def main(argv=None):
         plot(args)
     elif args.command == "art":
         art(args)
+    elif args.command == "synthetic":
+        from vo.evaluation.synthetic import run
+        run(args.noise, args.trials, args.seed, args.out)
     else:
         estimate(args)

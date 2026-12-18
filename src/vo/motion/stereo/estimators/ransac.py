@@ -8,7 +8,7 @@ import numpy as np
 from vo.datatypes import Correspondences3D, EstimationResult
 from vo.motion.stereo.align import align
 from vo.motion.stereo.estimators.arun import Arun
-from vo.motion.stereo.estimators.base import StereoEstimator, stereo_estimators
+from vo.motion.stereo.estimators.base import StereoEstimator, make_result, stereo_estimators
 from vo.motion.stereo.estimators.weighted import WeightedArun
 
 SAMPLE_SIZE = 3
@@ -47,9 +47,9 @@ def subset(data: Correspondences3D, mask: np.ndarray) -> Correspondences3D:
 
 
 class RANSAC(StereoEstimator):
-    """Unweighted 3-point hypotheses scored by Mahalanobis distance, refit by `inner` on the inliers."""
+    """Unweighted 3-point hypotheses scored by Mahalanobis distance, optionally refit by `inner`."""
 
-    def __init__(self, inner: StereoEstimator, rng: np.random.Generator, threshold: float = 150.0, p: float = 0.99, max_iters: int = 500):
+    def __init__(self, inner: StereoEstimator | None, rng: np.random.Generator, threshold: float = 150.0, p: float = 0.99, max_iters: int = 500):
         self.inner = inner
         self.rng = rng
         self.threshold = threshold
@@ -71,7 +71,7 @@ class RANSAC(StereoEstimator):
             if is_degenerate(sample.P) or is_degenerate(sample.Q):
                 continue
             try:
-                R, t, _, _ = align(sample.P, sample.Q)
+                R, t, s, d = align(sample.P, sample.Q)
             except ValueError:
                 continue
             distance = mahalanobis_sq(R, t, data)
@@ -79,21 +79,31 @@ class RANSAC(StereoEstimator):
             count, cost = int(inliers.sum()), distance[inliers].sum()
             if count > best_count or (count == best_count and count > 0 and cost < best_cost):
                 best, best_count, best_cost = inliers, count, cost
+                fit = make_result(sample, R, t, s, d)
                 K = num_iterations(count / n, self.p, self.max_iters)
 
         if best_count < SAMPLE_SIZE:
             raise ValueError("RANSAC found no consensus set with at least 3 inliers")
 
-        for _ in range(REFIT_ITERS):
-            fit = self.inner.estimate(subset(data, best))
-            refined = mahalanobis_sq(fit.R, fit.t, data) < self.threshold
-            if refined.sum() <= best.sum():
+        # A least-squares refit can lose consensus. Keep the pose and mask together.
+        refits = 0
+        while self.inner is not None and refits < REFIT_ITERS:
+            try:
+                candidate = self.inner.estimate(subset(data, best))
+            except (ValueError, np.linalg.LinAlgError):
                 break
-            best = refined
+            distance = mahalanobis_sq(candidate.R, candidate.t, data)
+            refined = distance < self.threshold
+            count, cost = int(refined.sum()), distance[refined].sum()
+            if count < best_count or (count == best_count and cost >= best_cost):
+                break
+            fit, best, best_count, best_cost = candidate, refined, count, cost
+            refits += 1
 
-        fit = self.inner.estimate(subset(data, best))
         residuals = np.linalg.norm(data.Q - (data.P @ fit.R.T + fit.t), axis=1)
-        return replace(fit, inliers=best, diagnostics={**fit.diagnostics, "residuals": residuals, "iterations": np.array(k)})
+        return replace(fit, inliers=best, diagnostics={
+            **fit.diagnostics, "residuals": residuals, "iterations": np.array(k), "refits": np.array(refits),
+        })
 
 
 def factory(inner_cls):
@@ -102,3 +112,4 @@ def factory(inner_cls):
 
 stereo_estimators.register("ransac")(factory(Arun))
 stereo_estimators.register("ransac_weighted")(factory(WeightedArun))
+stereo_estimators.register("ransac_raw")(lambda *, rng, **kwargs: RANSAC(None, rng, **kwargs))
