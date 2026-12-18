@@ -1,4 +1,9 @@
-data/The UZH FPV Dataset/
+# Local downloads, extracted datasets and experiment outputs
+/data/*
+!/data/README.md
+!/data/matches/
+/data/matches/*
+!/data/matches/.gitkeep
 
 __pycache__/
 *.py[cod]
@@ -13,13 +18,6 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-
-# regenerable with `make features`
-data/matches/*
-!data/matches/.gitkeep
-
-# regenerable with `make estimate`
-data/results/
 
 # external repos, cloned locally (see README)
 third_party/

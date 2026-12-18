@@ -99,11 +99,13 @@ RANSAC мав би прибирати викиди, а він був у 5–10 �
 - Перший повний прогін після виправлення впав, бо хтось видалив `data/results/` посеред роботи. Таблиця 4.2 взята з наступного, завершеного прогону (`config.json` цього прогону: `STEP=4`, 4 послідовності, seed 42).
 - Результати RANSAC залежать від seed. Для порівняння різних налаштувань варто запускати кілька seed.
 
-## 8. Як відтворити
+## 8. Як повторити експерименти
 
-```
-make estimate SEQS="outdoor_forward_1 outdoor_forward_3 indoor_forward_3 indoor_forward_7" STEP=4 SEED=42 RANSAC_THRESHOLD=20   # пункт 4.2
-uv run vo estimate --sequence outdoor_forward_1 --step 15 --estimator arun weighted ransac ransac_weighted --plots 0   # крок із п. 4.1, поточний поріг 150
+Для повторної перевірки використано `MAX_DEPTH=100` м і `RANSAC_THRESHOLD=20`. У Makefile за замовчуванням ці значення дорівнюють 50 м і 150. Повної конфігурації початкового прогону в репозиторії немає. Кількість пар і збоїв збігається, але деякі значення в таблицях відрізняються.
+
+```sh
+make estimate SEQS=outdoor_forward_1 STEP=15 TOP_K=4096 MAX_DEPTH=100 RANSAC_THRESHOLD=20 SEED=42 PLOTS=0  # пункт 4.1
+make estimate STEP=4 TOP_K=4096 MAX_DEPTH=100 RANSAC_THRESHOLD=20 SEED=42  # пункт 4.2
 ```
 
 Результати лежать у `data/results/<run-id>/` (`metrics/records.csv`, `config.json`, `run.log`).

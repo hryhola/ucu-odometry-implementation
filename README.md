@@ -33,8 +33,9 @@ uv run vo estimate -h                           # the same options as flags
 ```
 
 `make estimate` defaults to Apple MPS. Use `DEVICE=auto` for automatic device selection.
-For the four sequences in [the RANSAC comparison](ransac_failure.md) (§4.2),
-run `make estimate STEP=4 SEED=42 RANSAC_THRESHOLD=20`. The current default is 150.
+To compare with [the four-sequence results](ransac_failure.md) (§4.2),
+run `make estimate STEP=4 TOP_K=4096 MAX_DEPTH=100 RANSAC_THRESHOLD=20 SEED=42`.
+The Makefile defaults to a 50 m depth limit and a threshold of 150. See §8 for the rerun settings and limitations.
 
 Each run writes `data/results/<run-id>/`: `metrics/records.csv` (one row per pair and estimator, with the run
 parameters), `metrics/frames.csv` (per-frame counts, depth, reprojection error), `metrics/summary.csv`, `metrics/failures.csv` (if any),
@@ -110,11 +111,10 @@ that folder's `__init__.py`. It can then be created with `extractors.create("nam
 
 ## Data
 
-Download the Snapdragon ZIP with public ground truth and the matching Snapdragon calibration from
-[UZH-FPV](https://fpv.ifi.uzh.ch/datasets/) or the [team Drive](https://drive.google.com/drive/folders/1387Y6vx0V5gaX76389Se8x_WXD4yq8U5?usp=drive_link).
-For `indoor_forward_3`, put `indoor_forward_3_snapdragon_with_gt/` and `indoor_forward_calib_snapdragon/`
-under `data/The UZH FPV Dataset/` or set `DATA_ROOT`. Outdoor forward sequences need their own
-`outdoor_forward_calib_snapdragon/` from UZH-FPV. The loader reads both camera and camera–IMU YAML files.
+See the [data README](data/README.md) for all six downloads, the folder layout and the experiment commands.
+The CLI and notebooks use `data/The UZH FPV Dataset/` by default. For `make estimate`, set `DATA_ROOT`
+to use a different location. The [team Drive](https://drive.google.com/drive/folders/1387Y6vx0V5gaX76389Se8x_WXD4yq8U5?usp=drive_link)
+also hosts dataset files. The loader reads both camera and camera–IMU YAML files.
 
 Left and right frames are paired by timestamp: `indoor_45_2` has one wrong left timestamp and the files of
 `indoor_forward_10` are shifted by one row.
