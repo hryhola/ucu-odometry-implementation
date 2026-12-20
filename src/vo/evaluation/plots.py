@@ -1,13 +1,11 @@
 """Matplotlib figures."""
 
-import math
-
 import matplotlib.pyplot as plt
 import numpy as np
 
 SURFACE, INK, INK_SECONDARY, GRID = "#ffffff", "#191919", "#666666", "#e8e8e8"
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]  # categorical slots in fixed order
-ESTIMATOR_SLOT = {"arun": 0, "weighted": 1, "ransac": 2, "ransac_weighted": 3}  # a color follows its estimator
+ESTIMATOR_SLOT = {"arun": 0, "weighted": 1, "ransac": 2, "ransac_weighted": 3, "ransac_pnp": 4, "ransac_pnp_weighted": 5}  # a color follows its estimator
 
 MARGIN = (450, 300)  # empty space (x, y) around a frame when points outside it are shown
 
@@ -41,18 +39,20 @@ def cube_limits(X, min_side=10.0):
     return [(c - half, c + half) for c in center]
 
 
-def plot_points(image_u, pixels_u, X, intensity, show_outside=True, color_by="depth", title=None):
-    """Triangulated points on the undistorted left image, from the top and in 3D; returns the figure."""
-    fig = plt.figure(figsize=(17, 5.5), layout="constrained")
-    ax = fig.add_subplot(1, 3, 1)
+def points_row(fig, row, rows, image_u, pixels_u, X, intensity, show_outside=True, color_by="depth", label=""):
+    """One row of three panels (image colored by depth, top view, 3D) of the triangulated points of a frame."""
+    ax = fig.add_subplot(rows, 3, 3 * row + 1)
     show_image(ax, image_u, show_outside)
+    ax.set_title(f"{label}left undistorted, colored by depth")
+    if len(X) == 0:
+        ax.text(0.5, 0.5, "no triangulated points", transform=ax.transAxes, ha="center", va="center", color="red", fontsize=14)
+        return
     depth = ax.scatter(*pixels_u.T, **point_colors(X, intensity, "depth"))
-    ax.set_title("left undistorted, colored by depth")
     fig.colorbar(depth, ax=ax, label="depth, m", shrink=0.6)
 
     style = point_colors(X, intensity, color_by)
     background = "#3b4a6b" if color_by == "image" else "white"
-    top = fig.add_subplot(1, 3, 2, facecolor=background)
+    top = fig.add_subplot(rows, 3, 3 * row + 2, facecolor=background)
     top.scatter(X[:, 0], X[:, 2], **style)
     top.plot(0, 0, "r^", ms=10)
     xlim, zlim, uplim = cube_limits(X)
@@ -60,12 +60,73 @@ def plot_points(image_u, pixels_u, X, intensity, show_outside=True, color_by="de
             xlim=xlim, ylim=zlim, aspect="equal")
     top.grid(alpha=0.3)
 
-    ax3 = fig.add_subplot(1, 3, 3, projection="3d", facecolor=background)
+    ax3 = fig.add_subplot(rows, 3, 3 * row + 3, projection="3d", facecolor=background)
     ax3.scatter(X[:, 0], X[:, 2], -X[:, 1], **style)
     ax3.scatter(0, 0, 0, c="red", marker="^", s=60)
     ax3.set(title="3D", xlabel="x, m", ylabel="z, m", zlabel="up, m", xlim=xlim, ylim=zlim, zlim=uplim)
     ax3.set_box_aspect((1, 1, 1))
     ax3.view_init(elev=20, azim=-60)
+
+
+def plot_points(image_u, pixels_u, X, intensity, show_outside=True, color_by="depth", title=None):
+    """Triangulated points on the undistorted left image, from the top and in 3D; returns the figure."""
+    fig = plt.figure(figsize=(17, 5.5), layout="constrained")
+    points_row(fig, 0, 1, image_u, pixels_u, X, intensity, show_outside, color_by)
+    if title:
+        fig.suptitle(title)
+    return fig
+
+
+FRAME_I, FRAME_J = "#e03c31", "#257de0"
+
+
+def overlay_row(fig, row, rows, X_i, X_j, gt, labels, far_factor=2.0):
+    """Both point clouds in the frame of the first camera, the second moved by the ground truth: first red, second blue.
+    Points farther than far_factor times the median distance are not shown; gt = (R, t) with X_j = R X_i + t."""
+    R, t = gt
+    moved = (X_j - t) @ R
+    center_j = -(t @ R)
+    ax_top, ax_side = fig.add_subplot(rows, 3, 3 * row + 1), fig.add_subplot(rows, 3, 3 * row + 2)
+    ax3 = fig.add_subplot(rows, 3, 3 * row + 3, projection="3d")
+    if len(X_i) == 0 or len(X_j) == 0:
+        ax_top.text(0.5, 0.5, "no points to overlay", transform=ax_top.transAxes, ha="center", va="center", color="red", fontsize=14)
+        return
+    both = np.vstack([X_i, moved])
+    distance = np.linalg.norm(both, axis=1)
+    keep = distance <= far_factor * np.median(distance)
+    A, B = X_i[keep[: len(X_i)]], moved[keep[len(X_i):]]
+    xlim, zlim, uplim = cube_limits(np.vstack([A, B, np.zeros(3), center_j]))
+    hidden = int((~keep).sum())
+    note = f", {hidden} far points not shown" if hidden else ""
+    for ax, (u, v, xl, yl) in ((ax_top, (0, 2, "x, m (right)", "z, m (forward)")), (ax_side, (2, 1, "z, m (forward)", "up, m"))):
+        sign = -1 if v == 1 else 1
+        ax.scatter(A[:, u], sign * A[:, v], s=5, c=FRAME_I, alpha=0.6, label=labels[0])
+        ax.scatter(B[:, u], sign * B[:, v], s=5, c=FRAME_J, alpha=0.6, label=labels[1] + " moved by ground truth")
+        ax.plot(0, 0, "^", color=FRAME_I, ms=11, mec="black")
+        ax.plot(center_j[u], sign * center_j[v], "^", color=FRAME_J, ms=11, mec="black")
+        ax.set(xlabel=xl, ylabel=yl, xlim=zlim if u == 2 else xlim, ylim=uplim if v == 1 else zlim, aspect="equal")
+        ax.grid(alpha=0.3)
+    ax_top.set_title(f"top view, ground-truth fit{note}")
+    ax_side.set_title("side view, ground-truth fit")
+    ax_top.legend(loc="upper right", fontsize=8)
+    ax3.scatter(A[:, 0], A[:, 2], -A[:, 1], s=4, c=FRAME_I, alpha=0.6)
+    ax3.scatter(B[:, 0], B[:, 2], -B[:, 1], s=4, c=FRAME_J, alpha=0.6)
+    ax3.scatter(0, 0, 0, c=FRAME_I, marker="^", s=60, edgecolors="black")
+    ax3.scatter(center_j[0], center_j[2], -center_j[1], c=FRAME_J, marker="^", s=60, edgecolors="black")
+    ax3.set(title="3D, ground-truth fit", xlabel="x, m", ylabel="z, m", zlabel="up, m", xlim=xlim, ylim=zlim, zlim=uplim)
+    ax3.set_box_aspect((1, 1, 1))
+    ax3.view_init(elev=20, azim=-60)
+
+
+def plot_pair_points(frames, labels, title=None, show_outside=True, color_by="depth", gt=None):
+    """frames: dicts with image_u, pixels_u, X, intensity of valid points; one row of panels per frame (frame i on top, frame j below).
+    With gt = (R, t) of the true motion (X_j = R X_i + t) a third row overlays both clouds, the second moved by the ground truth."""
+    rows = len(frames) + (gt is not None)
+    fig = plt.figure(figsize=(17, 5.5 * rows), layout="constrained")
+    for row, (frame, label) in enumerate(zip(frames, labels)):
+        points_row(fig, row, rows, frame["image_u"], frame["pixels_u"], frame["X"], frame["intensity"], show_outside, color_by, f"{label}: ")
+    if gt is not None:
+        overlay_row(fig, len(frames), rows, frames[0]["X"], frames[1]["X"], gt, labels)
     if title:
         fig.suptitle(title)
     return fig
@@ -114,15 +175,29 @@ def end_marker(ax, x, y, color):
     ax.plot(x, y, "o", ms=8, mfc=color, mec=SURFACE, mew=2, zorder=5)
 
 
+def grid_cell(name):
+    """(row, family) of an estimator: row 0 plain, row 1 weighted; a weighted estimator shares the family of its plain one."""
+    if not name.endswith("weighted"):
+        return 0, name
+    return 1, "arun" if name == "weighted" else name.removesuffix("_weighted")
+
+
 def plot_trajectories(title, series, art=False, show_gt=True):
     """Top view (x, y) of the ground truth (dark) and the estimated camera path, one panel per estimator, each filling its panel.
 
+    One column per family (arun, ransac, ransac_pnp, ...): the plain estimator on top, the weighted one below it.
+
     art=True: square panels with only the paths, no text, grid, ticks, markers or legend; show_gt=False leaves the ground truth out.
     """
-    cols = math.ceil(math.sqrt(len(series)))
-    rows = math.ceil(len(series) / cols)
+    families = list(dict.fromkeys(grid_cell(name)[1] for name in series))
+    cols = len(families)
+    rows = 1 + any(grid_cell(name)[0] for name in series)
     fig, axes = plt.subplots(rows, cols, figsize=(6 * cols, 6 * rows) if art else (6.8 * cols, 5.8 * rows), layout="constrained", squeeze=False)
-    for ax, (name, s) in zip(axes.flat, series.items()):
+    used = set()
+    for name, s in series.items():
+        row, family = grid_cell(name)
+        ax = axes[row, families.index(family)]
+        used.add(id(ax))
         color = estimator_color(name)
         if not art:
             style_axes(ax, name, "x, m", "y, m")
@@ -138,8 +213,9 @@ def plot_trajectories(title, series, art=False, show_gt=True):
         if art:
             ax.set_box_aspect(1)
             ax.axis("off")
-    for ax in axes.flat[len(series):]:
-        ax.axis("off")
+    for ax in axes.flat:
+        if id(ax) not in used:
+            ax.axis("off")
     if not art:
         handles = [plt.Line2D([], [], color=INK, lw=2, label="ground truth (square: start)")] if show_gt else []
         handles += [plt.Line2D([], [], color=estimator_color(n), lw=2, label=f"{n} (dot: end)") for n in series]

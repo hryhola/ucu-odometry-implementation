@@ -27,3 +27,12 @@ def scalar_weights(cov_i: np.ndarray, cov_j: np.ndarray) -> np.ndarray:
         raise ValueError("covariances must be finite with a positive trace")
     w = 1.0 / variance
     return w / w.sum()
+
+
+def reprojection_covariance(R: np.ndarray, Y: np.ndarray, cov_X: np.ndarray | None, tau: float) -> np.ndarray:
+    """(N,2,2) covariance tau^2 I + J R cov_X R^T J^T of the reprojection error of points Y = R X + t."""
+    cov = np.broadcast_to(tau**2 * np.eye(2), (len(Y), 2, 2)).copy()
+    if cov_X is not None:
+        J = _projection_jacobian(Y)
+        cov += J @ R @ cov_X @ R.T @ np.swapaxes(J, 1, 2)
+    return cov
