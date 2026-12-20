@@ -43,10 +43,10 @@ The Makefile defaults to a 20 m depth limit and a RANSAC threshold of 150.
 
 Each run writes `data/results/<run-id>/`: `metrics/records.csv` (one row per pair and estimator, with the run
 parameters), `metrics/frames.csv` (per-frame counts, depth, reprojection error), `metrics/summary.csv`, `metrics/failures.csv` (if any),
-`figs/<sequence>/` (triangulated points of the first and last `PLOTS` pairs, `trajectories.png`: ground truth against the chained estimate of every estimator, `errors_over_time.png`: e_R, e_t and the angle between the estimated and true t against time), `config.json` (arguments, git commit,
+`figs/<sequence>/` (triangulated points of the first and last `PLOTS` pairs, `trajectories.png`: ground truth against the chained estimate of every estimator, `errors_over_time.png`: e_R, e_t and the angle between the estimated and true t against time, `motion_over_time.png`: rotation angle, |t| and the angle between t of consecutive pairs against time, estimates over the ground truth in black), `config.json` (arguments, git commit,
 versions, per-estimator summary), `code.diff` (uncommitted changes) and `run.log`.
 
-- **Pair figures.** `figs/<sequence>/pair_<i>_<j>.png`: both frames (image coloured by depth, top view, 3D) and a third row with both clouds in one frame, the second moved by the ground truth.
+- **Pair figures.** `figs/<sequence>/pair_<i>_<j>.png`: both frames, one row each (image without keypoints, image coloured by depth, top view, 3D), and `pair_<i>_<j>_fit.png` with both clouds in one frame, the second moved by the ground truth (top view and 3D). `failures/` uses the same layout.
 - **Failures.** A pair an estimator could not solve is replaced by `FALLBACK` (`previous`: the previous pair's motion, the default; `split`: composed from two shorter pairs; `none`: a gap, the chained trajectory stops there) and counted in `failures` and `fallbacks`.
   `failures/<estimator>/` holds `FAILURE_PLOTS` random failed pairs per estimator (the reason in the title) to show why they fail.
 - **Difficulty.** Every row carries the environment, camera (`forward`, `45_down`) and difficulty (easy, medium, hard from the dataset page, `unknown` otherwise) of its sequence, and `summary.csv` also pools the medians per `difficulty=`, `camera=` and `environment=`.

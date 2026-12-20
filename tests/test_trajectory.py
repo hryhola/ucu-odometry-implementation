@@ -21,4 +21,5 @@ def test_chain_stops_at_a_gap():
 def test_translation_angle():
     assert np.isclose(translation_angle([1, 0, 0], [0, 2, 0]), 90.0)
     assert np.isclose(translation_angle([1, 0, 0], [3, 0, 0]), 0.0)
-    assert np.isnan(translation_angle([1, 0, 0], [0.001, 0, 0]))
+    assert np.isclose(translation_angle([1, 0, 0], [0, 0.001, 0]), 90.0)
+    assert np.isnan(translation_angle([1, 0, 0], [0, 0, 0]))

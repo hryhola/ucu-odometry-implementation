@@ -39,9 +39,10 @@ def cube_limits(X, min_side=10.0):
     return [(c - half, c + half) for c in center]
 
 
-def points_row(fig, row, rows, image_u, pixels_u, X, intensity, show_outside=True, color_by="depth", label=""):
-    """One row of three panels (image colored by depth, top view, 3D) of the triangulated points of a frame."""
-    ax = fig.add_subplot(rows, 3, 3 * row + 1)
+def points_row(fig, row, rows, image_u, pixels_u, X, intensity, show_outside=True, color_by="depth", label="", cols=3):
+    """One row of three panels (image colored by depth, top view, 3D) of the triangulated points of a frame, in the last three of cols columns."""
+    first = cols * row + cols - 3
+    ax = fig.add_subplot(rows, cols, first + 1)
     show_image(ax, image_u, show_outside)
     ax.set_title(f"{label}left undistorted, colored by depth")
     if len(X) == 0:
@@ -52,7 +53,7 @@ def points_row(fig, row, rows, image_u, pixels_u, X, intensity, show_outside=Tru
 
     style = point_colors(X, intensity, color_by)
     background = "#3b4a6b" if color_by == "image" else "white"
-    top = fig.add_subplot(rows, 3, 3 * row + 2, facecolor=background)
+    top = fig.add_subplot(rows, cols, first + 2, facecolor=background)
     top.scatter(X[:, 0], X[:, 2], **style)
     top.plot(0, 0, "r^", ms=10)
     xlim, zlim, uplim = cube_limits(X)
@@ -60,7 +61,7 @@ def points_row(fig, row, rows, image_u, pixels_u, X, intensity, show_outside=Tru
             xlim=xlim, ylim=zlim, aspect="equal")
     top.grid(alpha=0.3)
 
-    ax3 = fig.add_subplot(rows, 3, 3 * row + 3, projection="3d", facecolor=background)
+    ax3 = fig.add_subplot(rows, cols, first + 3, projection="3d", facecolor=background)
     ax3.scatter(X[:, 0], X[:, 2], -X[:, 1], **style)
     ax3.scatter(0, 0, 0, c="red", marker="^", s=60)
     ax3.set(title="3D", xlabel="x, m", ylabel="z, m", zlabel="up, m", xlim=xlim, ylim=zlim, zlim=uplim)
@@ -80,53 +81,52 @@ def plot_points(image_u, pixels_u, X, intensity, show_outside=True, color_by="de
 FRAME_I, FRAME_J = "#e03c31", "#257de0"
 
 
-def overlay_row(fig, row, rows, X_i, X_j, gt, labels, far_factor=2.0):
-    """Both point clouds in the frame of the first camera, the second moved by the ground truth: first red, second blue.
-    Points farther than far_factor times the median distance are not shown; gt = (R, t) with X_j = R X_i + t."""
+def plot_fit(X_i, X_j, gt, labels, title=None, keep_fraction=0.99):
+    """Both clouds in the frame of the first camera, the second moved by the ground truth (gt = (R, t), X_j = R X_i + t): top view and 3D.
+    The axes fit the nearest keep_fraction of the points (and both cameras); farther points fall outside the axes."""
     R, t = gt
-    moved = (X_j - t) @ R
-    center_j = -(t @ R)
-    ax_top, ax_side = fig.add_subplot(rows, 3, 3 * row + 1), fig.add_subplot(rows, 3, 3 * row + 2)
-    ax3 = fig.add_subplot(rows, 3, 3 * row + 3, projection="3d")
+    moved, center_j = (X_j - t) @ R, -(t @ R)
+    fig = plt.figure(figsize=(12, 5.5), layout="constrained")
+    top, ax3 = fig.add_subplot(1, 2, 1), fig.add_subplot(1, 2, 2, projection="3d")
     if len(X_i) == 0 or len(X_j) == 0:
-        ax_top.text(0.5, 0.5, "no points to overlay", transform=ax_top.transAxes, ha="center", va="center", color="red", fontsize=14)
-        return
+        top.text(0.5, 0.5, "no points to overlay", transform=top.transAxes, ha="center", va="center", color="red", fontsize=14)
+        return fig
     both = np.vstack([X_i, moved])
     distance = np.linalg.norm(both, axis=1)
-    keep = distance <= far_factor * np.median(distance)
-    A, B = X_i[keep[: len(X_i)]], moved[keep[len(X_i):]]
-    xlim, zlim, uplim = cube_limits(np.vstack([A, B, np.zeros(3), center_j]))
-    hidden = int((~keep).sum())
-    note = f", {hidden} far points not shown" if hidden else ""
-    for ax, (u, v, xl, yl) in ((ax_top, (0, 2, "x, m (right)", "z, m (forward)")), (ax_side, (2, 1, "z, m (forward)", "up, m"))):
-        sign = -1 if v == 1 else 1
-        ax.scatter(A[:, u], sign * A[:, v], s=5, c=FRAME_I, alpha=0.6, label=labels[0])
-        ax.scatter(B[:, u], sign * B[:, v], s=5, c=FRAME_J, alpha=0.6, label=labels[1] + " moved by ground truth")
-        ax.plot(0, 0, "^", color=FRAME_I, ms=11, mec="black")
-        ax.plot(center_j[u], sign * center_j[v], "^", color=FRAME_J, ms=11, mec="black")
-        ax.set(xlabel=xl, ylabel=yl, xlim=zlim if u == 2 else xlim, ylim=uplim if v == 1 else zlim, aspect="equal")
-        ax.grid(alpha=0.3)
-    ax_top.set_title(f"top view, ground-truth fit{note}")
-    ax_side.set_title("side view, ground-truth fit")
-    ax_top.legend(loc="upper right", fontsize=8)
+    keep = distance <= np.quantile(distance, keep_fraction)
+    xlim, zlim, uplim = cube_limits(np.vstack([both[keep], center_j]), min_side=2.0)
+    inside = lambda P: ((P[:, 0] >= xlim[0]) & (P[:, 0] <= xlim[1]) & (P[:, 2] >= zlim[0]) & (P[:, 2] <= zlim[1]) & (-P[:, 1] >= uplim[0]) & (-P[:, 1] <= uplim[1]))
+    A, B = X_i[inside(X_i)], moved[inside(moved)]
+    top.scatter(A[:, 0], A[:, 2], s=6, c=FRAME_I, alpha=0.6, label=labels[0])
+    top.scatter(B[:, 0], B[:, 2], s=6, c=FRAME_J, alpha=0.6, label=labels[1] + " moved by ground truth")
+    top.plot(0, 0, "^", color=FRAME_I, ms=11, mec="black")
+    top.plot(center_j[0], center_j[2], "^", color=FRAME_J, ms=11, mec="black")
+    top.set(title="top view", xlabel="x, m (right)", ylabel="z, m (forward)", xlim=xlim, ylim=zlim, aspect="equal")
+    top.grid(alpha=0.3)
+    top.legend(loc="upper right", fontsize=8)
     ax3.scatter(A[:, 0], A[:, 2], -A[:, 1], s=4, c=FRAME_I, alpha=0.6)
     ax3.scatter(B[:, 0], B[:, 2], -B[:, 1], s=4, c=FRAME_J, alpha=0.6)
     ax3.scatter(0, 0, 0, c=FRAME_I, marker="^", s=60, edgecolors="black")
     ax3.scatter(center_j[0], center_j[2], -center_j[1], c=FRAME_J, marker="^", s=60, edgecolors="black")
-    ax3.set(title="3D, ground-truth fit", xlabel="x, m", ylabel="z, m", zlabel="up, m", xlim=xlim, ylim=zlim, zlim=uplim)
+    ax3.set(title="3D", xlabel="x, m", ylabel="z, m", zlabel="up, m", xlim=xlim, ylim=zlim, zlim=uplim)
     ax3.set_box_aspect((1, 1, 1))
     ax3.view_init(elev=20, azim=-60)
+    if title:
+        fig.suptitle(title)
+    return fig
 
 
-def plot_pair_points(frames, labels, title=None, show_outside=True, color_by="depth", gt=None):
+def plot_pair_points(frames, labels, title=None, show_outside=True, color_by="depth", plain_image=False):
     """frames: dicts with image_u, pixels_u, X, intensity of valid points; one row of panels per frame (frame i on top, frame j below).
-    With gt = (R, t) of the true motion (X_j = R X_i + t) a third row overlays both clouds, the second moved by the ground truth."""
-    rows = len(frames) + (gt is not None)
-    fig = plt.figure(figsize=(17, 5.5 * rows), layout="constrained")
+    With plain_image the first column is the image without keypoints."""
+    cols = 4 if plain_image else 3
+    fig = plt.figure(figsize=(17 * cols / 3, 5.5 * len(frames)), layout="constrained")
     for row, (frame, label) in enumerate(zip(frames, labels)):
-        points_row(fig, row, rows, frame["image_u"], frame["pixels_u"], frame["X"], frame["intensity"], show_outside, color_by, f"{label}: ")
-    if gt is not None:
-        overlay_row(fig, len(frames), rows, frames[0]["X"], frames[1]["X"], gt, labels)
+        if plain_image:
+            ax = fig.add_subplot(len(frames), cols, cols * row + 1)
+            show_image(ax, frame["image_u"])
+            ax.set_title(f"{label}: left undistorted, no keypoints")
+        points_row(fig, row, len(frames), frame["image_u"], frame["pixels_u"], frame["X"], frame["intensity"], show_outside, color_by, f"{label}: ", cols)
     if title:
         fig.suptitle(title)
     return fig
@@ -236,6 +236,23 @@ def plot_errors_over_time(title, series):
             ax.plot(s["pair_time"], y, color=estimator_color(name), lw=1.2, label=name)
         if log_scale:
             ax.set_yscale("log")
+    axes[-1].set_ylim(0, 180)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside upper center", ncol=len(labels), frameon=False, labelcolor=INK)
+    fig.suptitle(title, color=INK, fontsize=11, y=1.04)
+    return fig
+
+
+def plot_motion_over_time(title, series):
+    """Rotation angle, translation length and the angle between the translations of consecutive pairs of every estimator against time, ground truth in black."""
+    panels = [("rot_angle", "rotation angle, deg"), ("t_norm", "translation length |t|, m"), ("t_turn", "angle between t of consecutive pairs, deg")]
+    fig, axes = plt.subplots(len(panels), 1, figsize=(14, 9), layout="constrained", sharex=True)
+    for ax, (key, label) in zip(axes, panels):
+        style_axes(ax, None, "time, s" if key == panels[-1][0] else None, label)
+        reference = next(iter(series.values()))
+        ax.plot(reference["pair_time"], reference[key + "_gt"], color=INK, lw=2, label="ground truth", zorder=1)
+        for name, s in series.items():
+            ax.plot(s["pair_time"], s[key], color=estimator_color(name), lw=1.0, alpha=0.85, label=name)
     axes[-1].set_ylim(0, 180)
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside upper center", ncol=len(labels), frameon=False, labelcolor=INK)

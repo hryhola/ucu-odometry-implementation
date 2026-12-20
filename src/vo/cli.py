@@ -23,7 +23,7 @@ from vo.config import DEFAULT_SEED, get_device, make_rng
 from vo.data.uzh_fpv import UZHSequence
 from vo.evaluation.failures import FailureSampler, frame_points
 from vo.evaluation.metrics import Timer, load_rows, pair_record, record_row, save_records, save_rows, summarize
-from vo.evaluation.plots import plot_pair_points, save_figure
+from vo.evaluation.plots import plot_fit, plot_pair_points, save_figure
 from vo.evaluation.trajectory import save_art, save_sequence_figures
 from vo.features.base import extractors, matchers
 from vo.motion.stereo.estimators.base import pnp_estimators, stereo_estimators
@@ -221,9 +221,12 @@ def estimate(args):
                     log.warning("%s %d->%d %s failed: %s", name, i, j, estimator, error)
             bar.set_postfix({e: f"{np.nanmedian([r.e_R for r in records if r.estimator == e and r.sequence == name]):.1f}°" for e in args.estimator if any(r.estimator == e and r.sequence == name for r in records)})
             if k in plotted:
-                figure = plot_pair_points([frame_points(previous), frame_points(current)], [f"frame {i}", f"frame {j}"], title=f"{name}, pair {i}->{j}", gt=gt)
+                figure = plot_pair_points([frame_points(previous), frame_points(current)], [f"frame {i}", f"frame {j}"], title=f"{name}, pair {i}->{j}", plain_image=True)
                 (run_dir / "figs" / name).mkdir(parents=True, exist_ok=True)
                 save_figure(figure, run_dir / "figs" / name / f"pair_{i:05d}_{j:05d}.png")
+                if gt is not None:
+                    fit = plot_fit(frame_points(previous)["X"], frame_points(current)["X"], gt, [f"frame {i}", f"frame {j}"], title=f"{name}, pair {i}->{j}: ground-truth fit")
+                    save_figure(fit, run_dir / "figs" / name / f"pair_{i:05d}_{j:05d}_fit.png")
             previous = current
         save_sequence_figures(seq, [record_row(r) for r in records if r.sequence == name], run_dir / "figs" / name)
         save_records(records, run_dir / "metrics" / "records.csv", params)

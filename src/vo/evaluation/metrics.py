@@ -41,8 +41,8 @@ def relative_translation_error(t_estimated, t_true):
 
     return translation_error(t_estimated, t_true) / magnitude
 
-def translation_angle(t_estimated, t_true, min_norm=0.01) -> float:
-    """Angle in degrees between two translations; NaN if either is shorter than min_norm meters (the direction is then noise)."""
+def translation_angle(t_estimated, t_true, min_norm=1e-9) -> float:
+    """Angle in degrees between two translations; NaN only if either is exactly (numerically) zero."""
     a, b = np.asarray(t_estimated, dtype=float), np.asarray(t_true, dtype=float)
     na, nb = np.linalg.norm(a), np.linalg.norm(b)
     if na < min_norm or nb < min_norm:

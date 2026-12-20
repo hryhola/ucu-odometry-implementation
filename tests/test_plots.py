@@ -63,19 +63,37 @@ def test_failure_sampler_off_keeps_nothing(tmp_path):
 
 
 
-def test_pair_plot_adds_a_ground_truth_overlay_row():
+def test_fit_plot_overlays_the_clouds_moved_by_the_ground_truth():
     from scipy.spatial.transform import Rotation
 
-    from vo.evaluation.plots import plot_pair_points
+    from vo.evaluation.plots import plot_fit
 
     rng = np.random.default_rng(0)
     X = rng.uniform(-2, 2, (200, 3)) + [0, 0, 6]
     R, t = Rotation.from_rotvec([0.0, 0.1, 0.0]).as_matrix(), np.array([0.3, 0.0, -0.5])
-    frame = lambda P: dict(image_u=np.zeros((480, 640), np.uint8), pixels_u=rng.uniform(0, 400, (len(P), 2)), X=P, intensity=np.zeros(len(P)))
-    plain = plot_pair_points([frame(X), frame(X @ R.T + t)], ["i", "j"])
-    fitted = plot_pair_points([frame(X), frame(X @ R.T + t)], ["i", "j"], gt=(R, t))
-    assert len(fitted.axes) == len(plain.axes) + 3 and len(plain.axes) == 2 * 4  # image + colorbar, top, 3D per row
-    top = fitted.axes[-3]
-    red, blue = top.collections
-    np.testing.assert_allclose(red.get_offsets(), np.c_[X[:, 0], X[:, 2]], atol=1e-9)  # the same cloud moved back by the true motion lies on top of the first
+    fig = plot_fit(X, X @ R.T + t, (R, t), ["i", "j"], keep_fraction=1.0)
+    assert len(fig.axes) == 2
+    red, blue = fig.axes[0].collections
+    np.testing.assert_allclose(red.get_offsets(), np.c_[X[:, 0], X[:, 2]], atol=1e-9)
     np.testing.assert_allclose(blue.get_offsets(), np.c_[X[:, 0], X[:, 2]], atol=1e-9)
+
+
+def test_fit_plot_scale_ignores_far_outliers():
+    from vo.evaluation.plots import plot_fit
+
+    rng = np.random.default_rng(1)
+    X = rng.uniform(-2, 2, (1000, 3)) + [0, 0, 6]
+    X[:3] = [0, 0, 500]
+    fig = plot_fit(X, X, (np.eye(3), np.zeros(3)), ["i", "j"])
+    assert max(fig.axes[0].get_ylim()) < 50
+
+
+def test_pair_plot_can_start_with_a_plain_image_column():
+    from vo.evaluation.plots import plot_pair_points
+
+    rng = np.random.default_rng(0)
+    X = rng.uniform(-2, 2, (50, 3)) + [0, 0, 6]
+    frame = dict(image_u=np.zeros((480, 640), np.uint8), pixels_u=rng.uniform(0, 400, (50, 2)), X=X, intensity=np.zeros(50))
+    plain = plot_pair_points([frame, frame], ["i", "j"], plain_image=True)
+    assert len(plain.axes) == 2 * 5  # plain image, image + colorbar, top, 3D per row
+    assert len(plot_pair_points([frame, frame], ["i", "j"]).axes) == 2 * 4

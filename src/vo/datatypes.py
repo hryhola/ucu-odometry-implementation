@@ -107,7 +107,7 @@ class PairRecord:
     e_R: float  # degrees
     e_t: float  # meters
     e_t_rel: float  # |t - t_gt| / |t_gt|
-    e_t_angle: float  # degrees between t and t_gt, NaN if the true translation is tiny
+    e_t_angle: float  # degrees between t and t_gt
     angle: float  # degrees, rotation angle of R
     angle_gt: float
     t_norm: float  # meters

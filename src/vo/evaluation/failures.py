@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from vo.evaluation.plots import plot_pair_points, save_figure
+from vo.evaluation.plots import plot_fit, plot_pair_points, save_figure
 
 
 def frame_points(frame) -> dict:
@@ -32,7 +32,7 @@ class FailureSampler:
             kept[k] = item
 
     def save(self, out_dir) -> int:
-        """<out_dir>/<estimator>/<sequence>_pair_<i>_<j>.png for every kept failure; returns how many were written."""
+        """<out_dir>/<estimator>/<sequence>_pair_<i>_<j>.png (and _fit.png with the ground-truth fit) for every kept failure; returns how many were written."""
         count = 0
         for estimator, items in self.kept.items():
             folder = out_dir / estimator
@@ -40,7 +40,10 @@ class FailureSampler:
             for sequence, i, j, previous, current, reason, n_matches, n_points, gt in items:
                 title = (f"{sequence}, {estimator}: pair {i}->{j} failed ({self.seen[estimator]} failures of this estimator in the run)\n{reason}\n"
                          f"{n_matches} matches between the frames, {n_points} with depth in the first frame")
-                figure = plot_pair_points([frame_points(previous), frame_points(current)], [f"frame {i}", f"frame {j}"], title=title, gt=gt)
+                figure = plot_pair_points([frame_points(previous), frame_points(current)], [f"frame {i}", f"frame {j}"], title=title, plain_image=True)
                 save_figure(figure, folder / f"{sequence}_pair_{i:05d}_{j:05d}.png")
+                if gt is not None:
+                    fit = plot_fit(frame_points(previous)["X"], frame_points(current)["X"], gt, [f"frame {i}", f"frame {j}"], title=f"{sequence}, pair {i}->{j}: ground-truth fit")
+                    save_figure(fit, folder / f"{sequence}_pair_{i:05d}_{j:05d}_fit.png")
                 count += 1
         return count
