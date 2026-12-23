@@ -265,7 +265,8 @@ def art(args):
 
 
 def main(argv=None):
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     if args.command == "list":
         for kind, registry in (("extractors", extractors), ("matchers", matchers), ("estimators", stereo_estimators), ("pnp estimators", pnp_estimators)):
             print(f"{kind}: {', '.join(registry.names())}")
@@ -277,4 +278,6 @@ def main(argv=None):
         from vo.evaluation.synthetic import run
         run(args.noise, args.trials, args.seed, args.out)
     else:
+        if (args.extractor == "orb") != (args.matcher == "hamming"):
+            parser.error("use --extractor orb and --matcher hamming together")
         estimate(args)

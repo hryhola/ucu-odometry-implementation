@@ -89,6 +89,8 @@ pts_right = seq.calib.right.undistort_points(f_right.keypoints[idx[:, 1]])
 | Kind | Name | Parameters |
 |---|---|---|
 | extractor | `xfeat` | `top_k=4096` |
+| extractor | `orb` | OpenCV ORB on CPU, `top_k=4096` |
+| matcher | `hamming` | mutual nearest neighbours by differing bits in ORB descriptors |
 | matcher | `xfeat` | mutual nearest neighbour, `min_cossim=-1` (off) |
 | matcher | `lighterglue` | for XFeat features, `min_conf=0.1` |
 
@@ -96,6 +98,20 @@ The snippet stops at undistortion. The full pipeline filters left–right matche
 and positive depth before triangulation. RANSAC optionally filters 3D correspondences across time.
 
 `seq.frames(undistort=True)` returns undistorted images, only for checking the calibration visually.
+
+### ORB and XFeat comparison
+
+```
+uv run vo estimate --sequence indoor_forward_3 --extractor orb --matcher hamming --estimator ransac_weighted --step 4
+uv run python scripts/benchmark_features.py
+```
+
+The second command compares ORB + Hamming with XFeat + LighterGlue on CPU using 20 evenly spaced
+pairs per flight (`indoor_forward_3` and `indoor_forward_7`), step 4, up to 1024 keypoints per image,
+20 m depth limit and `ransac_weighted` with seed 42. After warm-up, each pair costs four extractions,
+two stereo matches and one match across time. `data/results/features/pairs.csv` gives these feature
+times in ms, match counts, pose errors and any failures. The printed median times use every pair.
+Median errors use pairs solved by both methods, with no fallback.
 
 ## Linear algebra in the project
 

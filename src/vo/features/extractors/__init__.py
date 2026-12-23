@@ -1,3 +1,3 @@
 """Feature extractor implementations."""
 
-from vo.features.extractors import xfeat  # noqa: F401  (registers 'xfeat')
+from vo.features.extractors import orb, xfeat  # noqa: F401
