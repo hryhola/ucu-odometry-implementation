@@ -54,6 +54,24 @@ versions, per-estimator summary), `code.diff` (uncommitted changes) and `run.log
 
 `make plot` (or `uv run vo plot --run data/results/<run-id>`) draws the trajectory and time figures again from `records.csv` of a finished run. `make art` (`GT=1` to add the ground truth, `RUN=<run-id>` for another run) draws only the estimated paths, without grid, numbers and legend, into `figs/<sequence>/art.png`.
 
+## Cost of 3D alignment
+
+Run `uv run python scripts/benchmark_cost.py` to create `data/results/cost/alignment.csv` and
+`alignment.png`. The script checks both fits against known motion, then times 31 calls per size
+on identical synthetic point sets (seed 42). The plot shows medians and the middle 50% of timings.
+Timing begins with matched 3D points already in memory. Both fits include centering, rotation
+and translation.
+
+For equal weights, [align](src/vo/motion/stereo/align.py) uses six length-N dot products for the
+centroids and nine for H. Centering costs 6N subtractions and weighting costs 3N multiplies.
+Counting each multiplication and addition separately gives **15(2N − 1) + 9N = 39N − 15 FLOPs**
+plus fixed work (including the 3×3 SVD). Fixed overhead matters most for small point sets.
+The dashed time curve scales these FLOPs to the last Arun timing to compare growth rates.
+
+The two input arrays take 48N bytes. The weights, both centered arrays and the weighted temporary
+take another 80N bytes in float64. A separate `tracemalloc` call measures peak extra allocations
+including traced temporaries. Native library workspace can fall outside this measurement.
+
 ## Tests
 
 ```
