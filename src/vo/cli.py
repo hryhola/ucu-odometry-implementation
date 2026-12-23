@@ -89,7 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def git_state() -> dict:
     """Commit, whether the working tree has changes, and the diff to HEAD of the code including untracked files."""
-    paths = ["src", "tests", "Makefile", "pyproject.toml"]
+    paths = ["src", "tests", "scripts", "Makefile", "pyproject.toml"]
 
     def git(*args, check=True):
         return subprocess.run(["git", *args], capture_output=True, text=True, check=check).stdout
