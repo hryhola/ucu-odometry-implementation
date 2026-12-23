@@ -40,6 +40,12 @@ def test_hamming_counts_bits_and_requires_mutual_matches():
     np.testing.assert_array_equal(pairs, [[0, 1], [2, 0]])
 
 
+def test_xfeat_rejects_binary_descriptors_in_python():
+    binary = Features(np.zeros((1, 2)), np.zeros((1, 32), dtype=np.uint8), (5, 5))
+    with pytest.raises(ValueError, match="Hamming"):
+        matchers.create("xfeat").match(binary, binary)
+
+
 @pytest.mark.parametrize("option", [["--extractor", "orb"], ["--matcher", "hamming"]])
 def test_cli_rejects_mixed_descriptor_types(option, capsys):
     with pytest.raises(SystemExit) as error:

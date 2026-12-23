@@ -22,6 +22,8 @@ class LighterGlueMatcher(FeatureMatcher):
     def match(self, f1: Features, f2: Features) -> np.ndarray:
         if len(f1.keypoints) == 0 or len(f2.keypoints) == 0:
             return np.empty((0, 2), dtype=np.int64)
+        if any(f.descriptors is None or f.descriptors.dtype.kind != "f" for f in (f1, f2)):
+            raise ValueError("LighterGlue needs floating-point descriptors. Use Hamming for ORB.")
         d1, d2 = (
             {
                 "keypoints": torch.from_numpy(f.keypoints).to(self.model.dev),

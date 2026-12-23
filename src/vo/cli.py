@@ -147,6 +147,8 @@ def pair_estimator(name, args, pipeline, seq, cache):
 
 
 def estimate(args):
+    if args.extractor == "orb":
+        args.device = "cpu"  # OpenCV ORB runs on CPU even when the Makefile requests MPS.
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     run_dir = Path(args.out) / run_id
     (run_dir / "metrics").mkdir(parents=True)

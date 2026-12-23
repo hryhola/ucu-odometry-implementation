@@ -15,6 +15,8 @@ class XFeatMatcher(FeatureMatcher):
     def match(self, f1: Features, f2: Features) -> np.ndarray:
         if len(f1.keypoints) == 0 or len(f2.keypoints) == 0:
             return np.empty((0, 2), dtype=np.int64)
+        if any(f.descriptors is None or f.descriptors.dtype.kind != "f" for f in (f1, f2)):
+            raise ValueError("XFeat matching needs floating-point descriptors. Use Hamming for ORB.")
         cossim = f1.descriptors @ f2.descriptors.T  # descriptors are L2-normalized
         match12, match21 = cossim.argmax(axis=1), cossim.argmax(axis=0)
         idx1 = np.arange(len(match12))
