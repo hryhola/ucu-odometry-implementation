@@ -89,7 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def git_state() -> dict:
     """Commit, whether the working tree has changes, and the diff to HEAD of the code including untracked files."""
-    paths = ["src", "tests", "Makefile", "pyproject.toml"]
+    paths = ["src", "tests", "scripts", "Makefile", "pyproject.toml"]
 
     def git(*args, check=True):
         return subprocess.run(["git", *args], capture_output=True, text=True, check=check).stdout
@@ -147,6 +147,8 @@ def pair_estimator(name, args, pipeline, seq, cache):
 
 
 def estimate(args):
+    if args.extractor == "orb":
+        args.device = "cpu"  # OpenCV ORB runs on CPU even when the Makefile requests MPS.
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     run_dir = Path(args.out) / run_id
     (run_dir / "metrics").mkdir(parents=True)
@@ -265,7 +267,8 @@ def art(args):
 
 
 def main(argv=None):
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     if args.command == "list":
         for kind, registry in (("extractors", extractors), ("matchers", matchers), ("estimators", stereo_estimators), ("pnp estimators", pnp_estimators)):
             print(f"{kind}: {', '.join(registry.names())}")
@@ -277,4 +280,6 @@ def main(argv=None):
         from vo.evaluation.synthetic import run
         run(args.noise, args.trials, args.seed, args.out)
     else:
+        if (args.extractor == "orb") != (args.matcher == "hamming"):
+            parser.error("use --extractor orb and --matcher hamming together")
         estimate(args)

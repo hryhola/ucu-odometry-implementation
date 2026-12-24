@@ -59,7 +59,7 @@ test:
 	uv run pytest
 
 lint:
-	uv run pylint src tests
+	uv run pylint src tests scripts
 
 clean:
 	find . -name __pycache__ -not -path "./.venv/*" -exec rm -rf {} +

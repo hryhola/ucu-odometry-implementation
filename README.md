@@ -89,6 +89,8 @@ pts_right = seq.calib.right.undistort_points(f_right.keypoints[idx[:, 1]])
 | Kind | Name | Parameters |
 |---|---|---|
 | extractor | `xfeat` | `top_k=4096` |
+| extractor | `orb` | OpenCV ORB on CPU, `top_k=4096` |
+| matcher | `hamming` | mutual nearest neighbours by differing bits in ORB descriptors |
 | matcher | `xfeat` | mutual nearest neighbour, `min_cossim=-1` (off) |
 | matcher | `lighterglue` | for XFeat features, `min_conf=0.1` |
 
@@ -96,6 +98,33 @@ The snippet stops at undistortion. The full pipeline filters left–right matche
 and positive depth before triangulation. RANSAC optionally filters 3D correspondences across time.
 
 `seq.frames(undistort=True)` returns undistorted images, only for checking the calibration visually.
+
+### ORB and XFeat comparison
+
+```
+uv run vo estimate --sequence indoor_forward_3 --extractor orb --matcher hamming --estimator ransac_weighted --step 4
+VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run python scripts/benchmark_features.py
+```
+
+The benchmark samples 20 evenly spaced frame pairs from each of two indoor forward flights
+(`indoor_forward_3` and `indoor_forward_7`), step 4, depth limit 20 m. ORB + Hamming and
+XFeat + cosine use mutual nearest neighbours. XFeat + LighterGlue changes just the matcher
+relative to XFeat + cosine. ORB often finds fewer than 4096 keypoints here, so both extractors
+get a cap of 1024. The command limits OpenCV, PyTorch and BLAS to one CPU thread each.
+
+Results go to a fresh `data/results/features/<timestamp>/` with the configuration and code diff.
+
+- `pairs.csv` records one timing per method and pair after warm-up. `feature_ms` covers four
+  extractions, two stereo matches and one match across time. `frames_ms` sums the two stereo
+  frame timers, including loading and triangulation. The timers overlap. Only the first includes
+  matching across time. Both exclude motion estimation.
+- `estimates.csv` reuses the same matches for `ransac_weighted` (seeds 0–9 and 42) and
+  `ransac_pnp_weighted` (one OpenCV reference run, which does not use the NumPy sampler).
+  3D alignment needs depth in both frames. PnP needs depth only in the first. Use
+  `--estimator NAME` to change the 3D estimator. Deterministic fits run once.
+- `summary.csv` reports median times across all sampled pairs. For each flight and estimator,
+  errors use only pairs solved by every method at every seed. Each seed gives a median across
+  pairs. The table gives the median and range of those medians, plus the failed trial count.
 
 ## Linear algebra in the project
 
