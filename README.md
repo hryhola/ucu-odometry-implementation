@@ -54,6 +54,37 @@ versions, per-estimator summary), `code.diff` (uncommitted changes) and `run.log
 
 `make plot` (or `uv run vo plot --run data/results/<run-id>`) draws the trajectory and time figures again from `records.csv` of a finished run. `make art` (`GT=1` to add the ground truth, `RUN=<run-id>` for another run) draws only the estimated paths, without grid, numbers and legend, into `figs/<sequence>/art.png`.
 
+## Cost of 3D alignment
+
+Run `uv run python scripts/benchmark_cost.py` for `alignment.csv`, `alignment_cost.png`, the
+configuration and code diff in a new `data/results/cost/<timestamp>/`. Each method first recovers
+the known motion of noise-free synthetic points (seed 42, absolute tolerance 1e-10). The script
+then measures 31 calls at each size, starting at the three pairs in a RANSAC sample.
+
+All four calls start with the same 3D points. Bare `align` returns the motion and SVD diagnostics.
+`Arun.estimate` also computes a residual for every point. `WeightedArun.estimate` additionally
+forms weights from precomputed stereo covariances (0.2 m baseline, 300 px focal length, 1 px
+assumed noise). SciPy's `align_vectors` computes the root sum of squared residuals. Its timed
+wrapper includes centering and translation. These timings include different diagnostics.
+
+For equal weights, [align](src/vo/motion/stereo/align.py) uses six length-N dot products for the
+centroids and nine for H. Centering costs 6N subtractions and weighting costs 3N multiplies.
+Counting each multiplication and addition separately gives **15(2N − 1) + 9N = 39N − 15 FLOPs**
+plus fixed work (including the 3×3 SVD). The dashed time curve fits overhead + rate × FLOPs
+to the bare medians by nonnegative least squares on relative errors, giving small and large
+sizes equal weight for equal percentage errors. The figure reports where the two terms match.
+The shaded reference range (18–324 pairs) comes from the 1024-keypoint feature benchmark on
+`indoor_forward_3` and `indoor_forward_7`. Pass `--pairs path/to/pairs.csv` to use another sample.
+RANSAC repeats a fixed-size fit and scores N points per hypothesis. For K iterations this costs
+approximately K × (fixed work + per-point cost × N), plus any final refits.
+
+The point arrays take 48N bytes and the two covariance arrays add 144N bytes for the weighted
+fit. The 80N-byte line counts the weights, centered arrays and weighted temporary in bare
+`align`. On the tested NumPy build, broadcasting adds roughly min(24N bytes, 64 KiB) with
+the default 8192-element buffer, plus fixed overhead. A separate `tracemalloc` call measures
+peak extra allocations including traced temporaries. Native library workspace can fall outside
+this measurement.
+
 ## Tests
 
 ```

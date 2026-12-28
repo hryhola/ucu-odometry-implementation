@@ -16,6 +16,13 @@ def errors(R, t, target_R, target_t):
     return np.degrees(angle), np.linalg.norm(t - target_t)
 
 
+def scipy_fit(P, Q):
+    """Center both clouds for SciPy's rotation fit and recover the translation."""
+    p, q = P.mean(axis=0), Q.mean(axis=0)
+    R = Rotation.align_vectors(Q - q, P - p)[0].as_matrix()
+    return R, q - R @ p
+
+
 def trial(noise, seed):
     # Reusing a seed across noise levels keeps the scene and motion fixed.
     scene = generate_scene(128, noise, np.random.default_rng(seed))
@@ -23,10 +30,7 @@ def trial(noise, seed):
     assert np.isfinite([P, Q]).all()
     R, t, s, _ = align(P, Q)
 
-    # SciPy estimates only the rotation. Both methods get the same 3D points.
-    p, q = P.mean(axis=0), Q.mean(axis=0)
-    ref_R = Rotation.align_vectors(Q - q, P - p)[0].as_matrix()
-    ref_t = q - ref_R @ p
+    ref_R, ref_t = scipy_fit(P, Q)
     truth = scene.R_true, scene.t_true
     return (errors(R, t, *truth), errors(ref_R, ref_t, *truth),
             errors(R, t, ref_R, ref_t), s[0] / s[-1])
