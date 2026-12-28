@@ -89,6 +89,8 @@ pts_right = seq.calib.right.undistort_points(f_right.keypoints[idx[:, 1]])
 | Kind | Name | Parameters |
 |---|---|---|
 | extractor | `xfeat` | `top_k=4096` |
+| extractor | `orb` | OpenCV ORB on CPU, `top_k=4096`; `make estimate EXTRACTOR=orb` |
+| matcher | `hamming` | mutual nearest neighbours for ORB descriptors |
 | matcher | `xfeat` | mutual nearest neighbour, `min_cossim=-1` (off) |
 | matcher | `lighterglue` | for XFeat features, `min_conf=0.1` |
 
